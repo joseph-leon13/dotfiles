@@ -1,7 +1,7 @@
 -- Theme configuration
 --
--- Active theme: vscode.nvim + Spectral Ice overrides
--- Matches Kitty's near-black navy, icy cyan glow, and bright readable text.
+-- Active theme: onedark.nvim (matches Zed One Dark). The palette below is the
+-- previous Spectral Ice setup, still used by the vscode spec and the file icons.
 --
 -- Key palette:
 --   bg transparent  fg #FFFFFF  keywords #5CE1E6  functions #FFD166
@@ -34,18 +34,36 @@ local PUNC = "#A6ACCD" -- blue-grey   (punctuation)
 local SPECIAL = "#F78C6C" -- warm coral  (escapes/specials)
 
 return {
-  -- Tell LazyVim to use vscode instead of its default tokyonight
+  -- Tell LazyVim to use One Dark (matches Zed's "One Dark" and kitty, 2026-12-14).
+  -- Previous Spectral Ice setup: theme.lua.before-onedark-20261214.bak; `:colorscheme vscode` still works.
   {
     "LazyVim/LazyVim",
     opts = {
-      colorscheme = "vscode",
+      colorscheme = "onedark",
     },
   },
 
-  -- Spectral Ice — active
+  -- One Dark — active. Solid background like Zed's editor.
+  {
+    "navarasu/onedark.nvim",
+    lazy = false,
+    priority = 1000,
+    opts = {
+      style = "dark",
+      transparent = false,
+      term_colors = true,
+      code_style = { comments = "italic" },
+      colors = {
+        bg0 = "#282c33", -- Zed One Dark editor background
+        fg = "#dce0e5",
+      },
+    },
+  },
+
+  -- Spectral Ice (vscode.nvim + overrides) — kept available, not loaded at startup
   {
     "Mofiqul/vscode.nvim",
-    lazy = false,
+    lazy = true,
     priority = 1000,
     config = function()
       require("vscode").setup({
