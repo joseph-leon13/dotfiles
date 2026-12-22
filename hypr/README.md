@@ -37,7 +37,7 @@ Full, illustrated reference: the "Hyprland field guide" artifact (local copy ~/D
 | Super+left-drag / right-drag | move / resize with the mouse |
 | Super+1…0 / Super+Shift+1…0 | go to / send window to workspace |
 | Super+Tab / Super+Shift+Tab · Super+scroll | next / previous used workspace |
-| Super+S / Super+Shift+S | scratchpad: show / send window |
+| Super+S / Super+Shift+S | scratchpad: show / send window (opens a terminal if empty) |
 | Super+G · Super+] / Super+[ | tab group toggle · next / previous tab |
 | Super+I | settings menu: Wi-Fi, Bluetooth, sound, power profile, battery, touchpad, appearance |
 | Super+K · Super+V | on-screen keyboard · clipboard history |

@@ -182,7 +182,8 @@ local gestures = {
     { id = "workspace",  on = true,  fingers = 3, direction = "horizontal", action = "workspace" },
     { id = "app-grid",   on = true,  fingers = 3, direction = "up",
       action = function() hl.dispatch(hl.dsp.exec_cmd(ctx.appGrid)) end },
-    { id = "scratchpad", on = true,  fingers = 3, direction = "down",       action = "special" },
+    { id = "scratchpad", on = true,  fingers = 3, direction = "down",       action = "special",
+      workspace_name = "scratch" },
     { id = "move",       on = true,  fingers = 4, direction = "swipe",      action = "move" },
     -- A 4-finger "swipe" catches every 4-finger direction, so the others use pinches.
     { id = "fullscreen", on = true,  fingers = 4, direction = "pinchout",   action = "fullscreen" },
@@ -191,11 +192,19 @@ local gestures = {
 }
 -- Workspace swipe direction: false = the way your fingers go (swipe left -> workspace on the left);
 -- true = content follows your fingers. Switchable in Super+I > Touchpad & gestures.
-hl.config({ gestures = { workspace_swipe_invert = pick(user.touchpad.swipe_invert, false) } })
+-- Touchpad gestures only fire on the touchpad, which is folded away in tablet
+-- mode. workspace_swipe_touch adds Hyprland's built-in 3-finger touchscreen
+-- swipe so workspaces still switch there.
+hl.config({
+  gestures = {
+    workspace_swipe_invert = pick(user.touchpad.swipe_invert, false),
+    workspace_swipe_touch = true,
+  },
+})
 
 for _, g in ipairs(gestures) do
     if pick(user.gestures[g.id], g.on) then
-        hl.gesture({ fingers = g.fingers, direction = g.direction, action = g.action })
+        hl.gesture({ fingers = g.fingers, direction = g.direction, action = g.action, workspace_name = g.workspace_name })
     end
 end
 
@@ -266,6 +275,9 @@ for i = 1, 10 do
     hl.bind(mod .. " + " .. key,         hl.dsp.focus({ workspace = i }))
     hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
+-- Gesture and Super+S share one scratchpad. Opening it empty starts a terminal there,
+-- so it is never just a dimmed screen.
+hl.workspace_rule({ workspace = "special:scratch", on_created_empty = term })
 hl.bind(mod .. " + S",          hl.dsp.workspace.toggle_special("scratch"))
 hl.bind(mod .. " + SHIFT + S",  hl.dsp.window.move({ workspace = "special:scratch" }))
 hl.bind(mod .. " + Tab",         hl.dsp.focus({ workspace = "e+1" }))   -- next used workspace
