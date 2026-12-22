@@ -1,0 +1,44 @@
+/* Khimaira colours for GTK 4 and libadwaita apps. */
+@define-color accent_color #22e3ee;
+@define-color accent_bg_color #22e3ee;
+@define-color accent_fg_color #000000;
+@define-color window_bg_color #0b0f14;
+@define-color window_fg_color #c9ced3;
+@define-color view_bg_color #000000;
+@define-color view_fg_color #c9ced3;
+@define-color headerbar_bg_color #000000;
+@define-color headerbar_fg_color #f2f4f5;
+@define-color headerbar_backdrop_color #000000;
+@define-color sidebar_bg_color #000000;
+@define-color sidebar_fg_color #c9ced3;
+@define-color sidebar_backdrop_color #000000;
+@define-color secondary_sidebar_bg_color #0b0f14;
+@define-color card_bg_color #11171d;
+@define-color card_fg_color #c9ced3;
+@define-color dialog_bg_color #0b0f14;
+@define-color dialog_fg_color #c9ced3;
+@define-color popover_bg_color #11171d;
+@define-color popover_fg_color #c9ced3;
+
+:root {
+  --accent-color: #22e3ee;
+  --accent-bg-color: #22e3ee;
+  --accent-fg-color: #000000;
+  --window-bg-color: #0b0f14;
+  --window-fg-color: #c9ced3;
+  --view-bg-color: #000000;
+  --view-fg-color: #c9ced3;
+  --headerbar-bg-color: #000000;
+  --headerbar-fg-color: #f2f4f5;
+  --headerbar-backdrop-color: #000000;
+  --sidebar-bg-color: #000000;
+  --sidebar-fg-color: #c9ced3;
+  --sidebar-backdrop-color: #000000;
+  --secondary-sidebar-bg-color: #0b0f14;
+  --card-bg-color: #11171d;
+  --card-fg-color: #c9ced3;
+  --dialog-bg-color: #0b0f14;
+  --dialog-fg-color: #c9ced3;
+  --popover-bg-color: #11171d;
+  --popover-fg-color: #c9ced3;
+}

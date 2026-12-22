@@ -3,7 +3,9 @@
 #   1. Prints the `sudo pacman` line for this host. It never runs sudo: the owner runs that line.
 #   2. Links hypr, mako, fuzzel and waybar into ~/.config (idempotent; existing real dirs are
 #      backed up to <dir>.bak once).
-#   3. Validates the config with `Hyprland --verify-config` if Hyprland is installed.
+#   3. Writes the current theme's files into ~/.config/khimaira-theme and links GTK, Zed, the app
+#      grid and the volume popup to them.
+#   4. Validates the config with `Hyprland --verify-config` if Hyprland is installed.
 # Usage: ~/dotfiles/hypr/install.sh            (auto-detects host)
 #        HYPR_HOST=chimera ~/dotfiles/hypr/install.sh
 set -euo pipefail
@@ -12,11 +14,11 @@ DOTFILES_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 HOST="${HYPR_HOST:-$(sed 's/^_*//' /etc/hostname)}"
 
 SHARED_PACKAGES=(
-    hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk hyprpolkitagent hyprlock hypridle
+    hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk hyprpolkitagent hyprlock hypridle hyprpaper
     waybar fuzzel nwg-drawer mako swayosd network-manager-applet blueman pavucontrol nwg-look power-profiles-daemon
     wl-clipboard cliphist grim slurp brightnessctl playerctl
     qt5-wayland qt6-wayland hyprland-qt-support
-    gnome-keyring libsecret seahorse kitty ttf-jetbrains-mono-nerd cantarell-fonts
+    gnome-keyring libsecret seahorse kitty ttf-jetbrains-mono-nerd cantarell-fonts papirus-icon-theme
 )
 case "$HOST" in
     3ntropy) HOST_PACKAGES=(squeekboard iio-sensor-proxy python) ;;   # tablet mode + rotation
@@ -48,6 +50,9 @@ link() {
 echo "==> Linking configs"
 for dir in hypr mako fuzzel waybar; do link "$dir"; done
 chmod +x "$DOTFILES_DIR/hypr/scripts/"*
+"$DOTFILES_DIR/hypr/scripts/khimaira-icons" || true
+echo "==> Writing the theme files ($("$DOTFILES_DIR/hypr/scripts/khimaira-theme"))"
+"$DOTFILES_DIR/hypr/scripts/khimaira-theme" refresh
 
 if command -v Hyprland >/dev/null 2>&1; then
     echo "==> Validating config for $HOST"

@@ -22,8 +22,7 @@ local host = detectHost()
 
 --- Per-machine choices from the settings menu (Super+I): ~/.local/state/hypr/settings.lua returns
 --- a plain table. It lives outside dotfiles, so each laptop keeps its own. Missing or broken -> {}.
-local function loadUserSettings()
-    local path = home .. "/.local/state/hypr/settings.lua"
+local function loadTable(path)
     local probe = io.open(path, "r")
     if not probe then return {} end
     probe:close()
@@ -32,7 +31,7 @@ local function loadUserSettings()
     return {}
 end
 
-local user = loadUserSettings()
+local user = loadTable(home .. "/.local/state/hypr/settings.lua")
 user.touchpad = user.touchpad or {}
 user.gestures = user.gestures or {}
 
@@ -41,6 +40,9 @@ local function pick(value, default)
     if value == nil then return default end
     return value
 end
+
+-- Colours of the current theme, written by scripts/khimaira-theme. Khimaira's own until then.
+local theme = loadTable(home .. "/.config/khimaira-theme/hyprland.lua")
 
 -- Shared values the host file can use or override.
 local ctx = {
@@ -64,8 +66,8 @@ hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 hl.env("GDK_BACKEND", "wayland,x11")
--- Dark everywhere: GTK via Adwaita-dark, Qt follows GTK (libqgtk3 platform theme).
-hl.env("GTK_THEME", "Adwaita:dark")
+-- Light or dark follows the theme. Qt follows GTK (libqgtk3 platform theme).
+hl.env("GTK_THEME", pick(theme.gtk, "Adwaita:dark"))
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("QT_QPA_PLATFORMTHEME", "gtk3")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
@@ -82,12 +84,12 @@ local sessionSetup = table.concat({
     "dbus-update-activation-environment --systemd " .. sessionVars,
     "gnome-keyring-daemon --start --components=secrets",
     "systemctl --user start xdg-desktop-portal-hyprland hyprpolkitagent",
-    "gsettings set org.gnome.desktop.interface color-scheme prefer-dark",
-    "gsettings set org.gnome.desktop.interface gtk-theme Adwaita-dark",
+    hyprDir .. "/scripts/khimaira-theme refresh",   -- light/dark, icons and every app's colours
 }, " ; ")
 
 hl.on("hyprland.start", function()
     hl.exec_cmd("sh -c '" .. sessionSetup .. "'")
+    hl.exec_cmd("hyprpaper")           -- wallpaper: hyprpaper.conf
     hl.exec_cmd("waybar")
     hl.exec_cmd("mako")                -- freedesktop notifications (Khimaira desktop alerts)
     hl.exec_cmd("swayosd-server")
@@ -103,16 +105,17 @@ end)
 ---- LOOK AND FEEL ----
 -----------------------
 
--- Look modelled on GNOME/libadwaita: rounded corners, soft shadows. The focused window gets a
--- One Dark blue border and the others are slightly dimmed, so focus is obvious at a glance.
+-- Colours come from scripts/khimaira-theme (Khimaira, Space grey or Light; the tokens in
+-- khimaira-aether apps/display/src/foundation/theme.css). The focused window gets the bright border
+-- and the others are slightly dimmed, so focus is obvious at a glance.
 hl.config({
     general = {
         gaps_in  = 4,
         gaps_out = 8,
         border_size = 2,
         col = {
-            active_border   = "rgba(61afefee)",
-            inactive_border = "rgba(ffffff10)",
+            active_border   = pick(theme.active, "rgba(22e3eeff)"),
+            inactive_border = pick(theme.inactive, "rgba(1a2027ff)"),
         },
         resize_on_border = true,
         allow_tearing = false,
@@ -138,7 +141,7 @@ hl.config({
         force_default_wallpaper = 0,
         disable_hyprland_logo   = true,
         disable_splash_rendering = true,
-        background_color = 0x1d1d1d,   -- GNOME's dark background when no wallpaper is set
+        background_color = pick(theme.background, 0x000000),   -- shown until hyprpaper draws the wallpaper
     },
 
     cursor = { hide_on_tablet = false },

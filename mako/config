@@ -1,8 +1,5 @@
-# Notifications styled like GNOME's banners: dark, rounded, Adwaita Sans, top centre.
+# Notifications in Khimaira colours: black, rounded, cyan when urgent, Adwaita Sans, top centre.
 font=Adwaita Sans 11
-background-color=#1e1e1ef2
-text-color=#ffffff
-border-color=#ffffff1a
 border-size=1
 border-radius=14
 padding=14
@@ -13,3 +10,6 @@ max-icon-size=40
 icon-path=/usr/share/icons/Papirus-Dark
 anchor=top-center
 default-timeout=6000
+
+# Colours come from khimaira-theme.
+include=~/.config/khimaira-theme/mako

@@ -10,12 +10,12 @@
 
   "modules-left": ["custom/apps", "hyprland/workspaces"],
   "modules-center": ["clock"],
-  "modules-right": ["custom/osk", "group/tray", "group/status"],
+  "modules-right": ["custom/osk", "custom/theme", "group/tray", "group/status"],
 
   "custom/apps": {
     "format": "󰣇",
     "tooltip-format": "Apps (Super+A) · search with Super+Space",
-    "on-click": "nwg-drawer -i Papirus-Dark -is 64 -c 6 -spacing 24",
+    "on-click": "nwg-drawer -is 64 -c 6 -spacing 24",
     "on-click-right": "fuzzel"
   },
 
@@ -28,7 +28,7 @@
   "clock": {
     "format": "{:%a %b %d  %H:%M}",
     "tooltip-format": "<tt>{calendar}</tt>",
-    "calendar": { "mode": "month", "format": { "today": "<span color='#61afef'><b>{}</b></span>" } }
+    "calendar": { "mode": "month", "format": { "today": "<span underline='single'><b>{}</b></span>" } }
   },
 
   // Shown only in tablet mode (empty text hides a custom module).
@@ -37,6 +37,15 @@
     "interval": 2,
     "return-type": "json",
     "on-click": "~/.config/hypr/scripts/osk-toggle"
+  },
+
+  // Khimaira, Space grey or Light for the whole desktop. Click: next. Right-click: choose.
+  "custom/theme": {
+    "exec": "~/.config/hypr/scripts/khimaira-theme bar",
+    "interval": "once",
+    "return-type": "json",
+    "on-click": "~/.config/hypr/scripts/khimaira-theme next",
+    "on-click-right": "~/.config/hypr/scripts/khimaira-theme pick"
   },
 
   "group/tray": {

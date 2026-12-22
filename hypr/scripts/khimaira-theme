@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Switch the whole desktop between the Khimaira, Space grey and Light themes.
+
+    khimaira-theme              show the current theme
+    khimaira-theme next         switch to the next one (click on the bar icon)
+    khimaira-theme pick         choose from a menu (right-click on the bar icon)
+    khimaira-theme set <name>   khimaira | space | light
+    khimaira-theme refresh      write the files again and reload (login, install.sh)
+    khimaira-theme bar          JSON for the waybar icon
+
+The files in ~/dotfiles/theme are written in Khimaira colours. The other themes replace each colour
+with its counterpart below, so a colour is only ever defined here. Results go to
+~/.config/khimaira-theme, which waybar, mako, fuzzel, kitty, hyprlock and Hyprland read.
+Aether reads the `current` file there and follows by itself.
+"""
+import fcntl
+import glob
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+HOME = Path.home()
+DOTFILES = Path(__file__).resolve().parents[2]
+SOURCES = DOTFILES / "theme"
+OUT = HOME / ".config/khimaira-theme"
+LABELS = {"khimaira": "Khimaira", "space": "Space grey", "light": "Light"}
+
+# Khimaira, Space grey, Light. The first ten rows are the Argus and Aether tokens.
+COLOURS = """
+000000 282c33 ffffff  bg
+0b0f14 2f343e f4f6f7  surface
+11171d 363c46 e9edf0  hover
+1a2027 404754 dde2e6  line
+4a525b 5f6673 aeb5bc  hairline
+8a9199 a9afbc 5a626b  muted
+c9ced3 c8ccd4 2a3038  text
+f2f4f5 e6e9ed 0b0f14  ink
+22e3ee 74ade8 087c85  signal
+0e7c84 3d5a78 bfe3e6  selected
+252d36 4a5160 d0d7dc  pressed
+5f6873 777f91 818d99  bright black
+6b737c 878e9c 6e7780  placeholder
+f0716f d07277 b3372f  red
+ff8f8a e08b90 c9453c  bright red
+7fd8a4 a1c181 1f7a4d  green
+a3e8bf b8d39c 26905b  bright green
+e5c07b dec184 8a6100  yellow
+f2d59b ebd3a2 a07200  bright yellow
+5da9f0 7eb2f0 1f65b0  blue
+8bc4fa 9cc6f5 2c78c9  bright blue
+b79cf2 b98fd8 7a4bc0  magenta
+d0bcfa cfaee6 8f5fd6  bright magenta
+7df0f6 8accd6 0a939e  bright cyan
+"""
+ROWS = [line.split(maxsplit=3) for line in COLOURS.strip().splitlines()]
+MAPS = {name: {row[0]: row[i] for row in ROWS} for i, name in enumerate(LABELS)}
+HEX = re.compile(r"(?<![0-9A-Za-z])(#|0x|)([0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?(?![0-9A-Za-z])")
+
+# Where a generated file has to be linked for its app to find it.
+LINKS = {
+    "gtk-3.0.css": ".config/gtk-3.0/gtk.css",
+    "gtk-4.0.css": ".config/gtk-4.0/gtk.css",
+    "nwg-drawer.css": ".config/nwg-drawer/drawer.css",
+    "swayosd.css": ".config/swayosd/style.css",
+    "zed.json": ".config/zed/themes/khimaira.json",
+}
+ICONS = {"khimaira": "Khimaira", "space": "Khimaira-Space", "light": "Khimaira-Light"}
+
+
+def recolour(text, theme):
+    colours = MAPS[theme]
+    return HEX.sub(lambda m: m[1] + colours.get(m[2].lower(), m[2]) + (m[3] or ""), text)
+
+
+def current():
+    try:
+        name = (OUT / "current").read_text().strip()
+    except OSError:
+        return "khimaira"
+    return name if name in LABELS else "khimaira"
+
+
+def write(path, text):
+    """Replace in one step, so an app never reads half a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    draft = path.with_name(path.name + ".new")
+    draft.write_text(text)
+    draft.replace(path)
+
+
+def zed_themes():
+    family = json.loads((SOURCES / "zed.json").read_text())
+    base = json.dumps(family["themes"][0])
+    family["themes"] = []
+    for name in LABELS:
+        theme = json.loads(recolour(base, name))
+        theme["name"] = "Khimaira" if name == "khimaira" else "Khimaira " + LABELS[name]
+        theme["appearance"] = "light" if name == "light" else "dark"
+        family["themes"].append(theme)
+    return json.dumps(family, indent=2) + "\n"
+
+
+def hyprland(theme):
+    colours = MAPS[theme]
+    return f"""-- Written by khimaira-theme. Read by hyprland.lua.
+return {{
+    active     = "rgba({colours['22e3ee']}ff)",
+    inactive   = "rgba({colours['1a2027']}ff)",
+    background = 0x{colours['000000']},
+    gtk        = "{'Adwaita' if theme == 'light' else 'Adwaita:dark'}",
+}}
+"""
+
+
+def render(theme):
+    for source in sorted(SOURCES.iterdir()):
+        if source.suffix == ".png" or not source.is_file():
+            continue
+        text = zed_themes() if source.name == "zed.json" else recolour(source.read_text(), theme)
+        write(OUT / source.name, text)
+    write(OUT / "hyprland.lua", hyprland(theme))
+    wallpaper = OUT / "wallpaper.png"
+    wallpaper.unlink(missing_ok=True)
+    wallpaper.symlink_to(SOURCES / f"wallpaper-{theme}.png")
+    for name, target in LINKS.items():
+        link = HOME / target
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if link.is_symlink():
+            link.unlink()
+        elif link.exists():
+            link.rename(link.with_name(link.name + ".bak"))
+        link.symlink_to(OUT / name)
+    write(OUT / "current", theme + "\n")
+
+
+def zed_settings(theme, path=HOME / ".config/zed/settings.json"):
+    """Zed keeps its settings as JSON with comments, so change only the theme values."""
+    if not path.is_file():
+        return
+    text = path.read_text()
+    block = re.search(r'"theme"\s*:\s*\{[^{}]*\}', text)
+    if not block:
+        print("Zed: no theme block in settings.json, left alone", file=sys.stderr)
+        return
+    light = theme == "light"
+    values = {"mode": "light" if light else "dark"}
+    values["light" if light else "dark"] = "Khimaira" if theme == "khimaira" else "Khimaira " + LABELS[theme]
+    changed = block[0]
+    for key, value in values.items():
+        changed = re.sub(rf'("{key}"\s*:\s*)"[^"]*"', lambda m, v=value: f'{m[1]}"{v}"', changed)
+    if changed != block[0]:
+        # In place: Zed watches this exact file and loses track of it when it is replaced.
+        path.write_text(text[: block.start()] + changed + text[block.end() :])
+
+
+def run(*command):
+    """Best effort: a part of the desktop that is not running picks the theme up when it starts."""
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f"{command[0]}: {error}", file=sys.stderr)
+        return False
+    return done.returncode == 0
+
+
+def reload(theme):
+    light = theme == "light"
+    interface = "org.gnome.desktop.interface"
+    accent = {"khimaira": "teal", "space": "blue", "light": "teal"}[theme]
+    icons = ICONS[theme]
+    if not (HOME / ".local/share/icons" / icons / "index.theme").exists():
+        icons = "Adwaita"
+    for key, value in {
+        "color-scheme": "prefer-light" if light else "prefer-dark",
+        "gtk-theme": "Adwaita" if light else "Adwaita-dark",
+        "accent-color": accent,
+        "icon-theme": icons,
+    }.items():
+        run("gsettings", "set", interface, key, value)
+    zed_settings(theme)
+    # Only the terminals' colours change. Fonts, layouts and running programs are not touched.
+    for socket in glob.glob("/tmp/kitty-*"):
+        run("kitty", "@", "--to", "unix:" + socket, "set-colors", "--all", "--configured", str(OUT / "kitty.conf"))
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return
+    # Set the values directly: `hyprctl reload` would undo the rotation in tablet mode.
+    run(
+        "hyprctl",
+        "eval",
+        f"local t = dofile('{OUT}/hyprland.lua'); "
+        "hl.config({ general = { col = { active_border = t.active, inactive_border = t.inactive } }, "
+        "misc = { background_color = t.background } }); hl.env('GTK_THEME', t.gtk)",
+    )
+    run("hyprctl", "hyprpaper", "wallpaper", f",{SOURCES}/wallpaper-{theme}.png,cover")
+    run("pkill", "-USR2", "-x", "waybar")
+    run("makoctl", "reload")
+    # The volume popup reads its style only when it starts.
+    if run("pkill", "-x", "swayosd-server"):
+        run("hyprctl", "eval", "hl.exec_cmd('swayosd-server')")
+
+
+def switch(theme):
+    OUT.mkdir(parents=True, exist_ok=True)
+    with open(OUT / ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        render(theme)
+        reload(theme)
+
+
+def pick():
+    names = list(LABELS)
+    rows = [LABELS[name] + ("  (current)" if name == current() else "") for name in names]
+    chosen = subprocess.run(
+        ["fuzzel", "--dmenu", "--index", "--prompt", "Theme  ", "--width", "30", "--lines", str(len(rows))],
+        input="\n".join(rows),
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    if chosen.isdigit():
+        switch(names[int(chosen)])
+
+
+def main(args):
+    names = list(LABELS)
+    match args:
+        case []:
+            print(current())
+        case ["next"]:
+            switch(names[(names.index(current()) + 1) % len(names)])
+        case ["pick"]:
+            pick()
+        case ["set", name] if name in LABELS:
+            switch(name)
+        case ["refresh"]:
+            switch(current())
+        case ["bar"]:
+            tip = f"Theme: {LABELS[current()]}\nClick for the next one, right-click to choose"
+            print(json.dumps({"text": "󰔎", "tooltip": tip}))
+        case _:
+            sys.exit(__doc__)
+
+
+main(sys.argv[1:])

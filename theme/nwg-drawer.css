@@ -1,0 +1,11 @@
+/* App grid (Super+A) in Khimaira colours. */
+window { background-color: alpha(#000000, 0.94); color: #c9ced3; }
+entry { background-color: #0b0f14; border: 1px solid #4a525b; border-radius: 12px; color: #f2f4f5; }
+entry:focus { border-color: #22e3ee; }
+button, image { background: none; border: none; box-shadow: none; }
+button { border-radius: 12px; color: #c9ced3; }
+button:hover, button:focus { background-color: #1a2027; color: #f2f4f5; }
+#category-button { margin: 0 10px; }
+#pinned-box { padding-bottom: 5px; border-bottom: 1px solid #1a2027; }
+#files-box { padding: 5px; border: 1px solid #1a2027; border-radius: 12px; }
+#math-label { font-weight: bold; font-size: 16px; color: #22e3ee; }

@@ -1,0 +1,25 @@
+/* Khimaira colours for GTK 3 apps, on top of Adwaita dark. */
+@define-color theme_bg_color #0b0f14;
+@define-color theme_fg_color #c9ced3;
+@define-color theme_base_color #000000;
+@define-color theme_text_color #c9ced3;
+@define-color theme_selected_bg_color #0e7c84;
+@define-color theme_selected_fg_color #f2f4f5;
+@define-color insensitive_bg_color #0b0f14;
+@define-color insensitive_fg_color #4a525b;
+@define-color borders #1a2027;
+@define-color unfocused_borders #1a2027;
+@define-color theme_unfocused_bg_color #0b0f14;
+@define-color theme_unfocused_fg_color #8a9199;
+@define-color theme_unfocused_base_color #000000;
+
+/* Adwaita paints these from fixed greys, so set them directly. */
+window, .background { background-color: #0b0f14; color: #c9ced3; }
+headerbar, .titlebar, menubar, toolbar { background: #000000; border-color: #1a2027; color: #f2f4f5; }
+.sidebar, placessidebar, .view, list, treeview.view { background-color: #000000; color: #c9ced3; }
+menu, .menu, .context-menu, popover, popover.background { background-color: #0b0f14; border: 1px solid #1a2027; }
+menuitem:hover, row:hover { background-color: #11171d; }
+*:selected, row:selected, menuitem:selected { background-color: #0e7c84; color: #f2f4f5; }
+entry { background: #000000; border-color: #4a525b; color: #f2f4f5; }
+entry:focus { border-color: #22e3ee; box-shadow: none; }
+switch:checked, scale highlight, progressbar progress, check:checked, radio:checked { background: #22e3ee; color: #000000; }
