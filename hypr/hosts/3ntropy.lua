@@ -19,6 +19,8 @@ return function(ctx)
     end)
 
     hl.bind(ctx.mod .. " + K", hl.dsp.exec_cmd(ctx.scripts .. "/osk-toggle"))
+    -- Notebook Tutor: start the backend if needed, open or focus the app window.
+    hl.bind(ctx.mod .. " + SHIFT + T", hl.dsp.exec_cmd(ctx.home .. "/dev/math-tutor/ops/run-tutor.sh"))
 
     -- Notebook Tutor: the Chromium app window (chromium --app=http://127.0.0.1:5173) goes fullscreen.
     hl.window_rule({

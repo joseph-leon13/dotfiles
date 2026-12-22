@@ -34,7 +34,8 @@ TRANSFORM_FOR_ORIENTATION = {"normal": 0, "left-up": 1, "bottom-up": 2, "right-u
 ORIENTATION_RE = re.compile(r"orientation(?: changed)?:\s*([a-z-]+)")
 
 # Input devices to switch off in tablet mode (Hyprland device names, matched by substring).
-TABLET_DISABLED_DEVICE_HINTS = ("at-translated-set-2-keyboard", "touchpad", "trackpoint")
+# The touchpad exposes two pointers on this model: "syna8031:00-06cb:d007-touchpad" and "...-mouse".
+TABLET_DISABLED_DEVICE_HINTS = ("at-translated-set-2-keyboard", "syna8031", "touchpad", "trackpoint")
 
 
 def log(message: str) -> None:

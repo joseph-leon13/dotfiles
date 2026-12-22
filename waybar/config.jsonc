@@ -1,76 +1,95 @@
-// Waybar for Hyprland on the T14s 2-in-1. Taller than usual so every module is a comfortable
-// finger/pen target in tablet mode. Tap targets: app grid, workspaces, on-screen keyboard.
+// Waybar styled after GNOME's top bar: a solid full-width bar with workspace dots on the left, the
+// clock in the middle and one status cluster on the right (icons only; details in tooltips; tapping
+// it opens Settings, like GNOME's quick settings). The tray sits in a drawer that opens on hover,
+// and the on-screen-keyboard button only appears in tablet mode.
 {
   "layer": "top",
   "position": "top",
-  "height": 38,
-  "spacing": 6,
+  "height": 32,
+  "spacing": 0,
 
-  "modules-left": ["custom/apps", "hyprland/workspaces", "hyprland/window"],
+  "modules-left": ["custom/apps", "hyprland/workspaces"],
   "modules-center": ["clock"],
-  "modules-right": ["custom/osk", "pulseaudio", "backlight", "network", "bluetooth", "battery", "tray"],
+  "modules-right": ["custom/osk", "group/tray", "group/status"],
 
   "custom/apps": {
-    "format": "󰀻",
-    "tooltip-format": "Apps (Super+A)",
-    "on-click": "nwg-drawer"
-  },
-
-  "custom/osk": {
-    "format": "󰌌",
-    "tooltip-format": "On-screen keyboard (Super+K)",
-    "on-click": "~/.config/hypr/scripts/osk-toggle"
+    "format": "󰣇",
+    "tooltip-format": "Apps (Super+A) · search with Super+Space",
+    "on-click": "nwg-drawer -i Papirus-Dark -is 64 -c 6 -spacing 24",
+    "on-click-right": "fuzzel"
   },
 
   "hyprland/workspaces": {
-    "format": "{id}",
+    "format": "",
     "on-click": "activate",
     "persistent-workspaces": { "*": 4 }
   },
 
-  "hyprland/window": { "max-length": 50, "separate-outputs": true },
-
   "clock": {
     "format": "{:%a %b %d  %H:%M}",
-    "tooltip-format": "<tt>{calendar}</tt>"
+    "tooltip-format": "<tt>{calendar}</tt>",
+    "calendar": { "mode": "month", "format": { "today": "<span color='#61afef'><b>{}</b></span>" } }
+  },
+
+  // Shown only in tablet mode (empty text hides a custom module).
+  "custom/osk": {
+    "exec": "~/.config/hypr/scripts/osk-indicator",
+    "interval": 2,
+    "return-type": "json",
+    "on-click": "~/.config/hypr/scripts/osk-toggle"
+  },
+
+  "group/tray": {
+    "orientation": "inherit",
+    "drawer": { "transition-duration": 250, "transition-left-to-right": false },
+    "modules": ["custom/tray-handle", "tray"]
+  },
+  "custom/tray-handle": { "format": "󰅁", "tooltip-format": "Background apps" },
+  "tray": { "icon-size": 16, "spacing": 10 },
+
+  "group/status": {
+    "orientation": "inherit",
+    "modules": ["network", "pulseaudio", "bluetooth", "battery"]
+  },
+
+  "network": {
+    "format-wifi": "{icon}",
+    "format-icons": ["󰤟", "󰤢", "󰤥", "󰤨"],
+    "format-ethernet": "󰈀",
+    "format-disconnected": "󰤮",
+    "tooltip-format-wifi": "{essid} · {signalStrength}%",
+    "tooltip-format-ethernet": "Wired · {ipaddr}",
+    "tooltip-format-disconnected": "Offline",
+    "on-click": "~/.config/hypr/scripts/hypr-settings"
   },
 
   "pulseaudio": {
-    "format": "{icon} {volume}%",
-    "format-muted": "󰝟 muted",
+    "format": "{icon}",
+    "format-muted": "󰝟",
     "format-icons": { "default": ["󰕿", "󰖀", "󰕾"] },
-    "on-click": "swayosd-client --output-volume mute-toggle",
+    "tooltip-format": "Volume {volume}% · scroll to change",
+    "on-click": "~/.config/hypr/scripts/hypr-settings",
+    "on-click-middle": "swayosd-client --output-volume mute-toggle",
     "on-scroll-up": "swayosd-client --output-volume raise",
     "on-scroll-down": "swayosd-client --output-volume lower"
   },
 
-  "backlight": {
-    "format": "󰃠 {percent}%",
-    "on-scroll-up": "swayosd-client --brightness raise",
-    "on-scroll-down": "swayosd-client --brightness lower"
-  },
-
-  "network": {
-    "format-wifi": "󰖩 {essid}",
-    "format-ethernet": "󰈀 wired",
-    "format-disconnected": "󰖪 offline",
-    "tooltip-format": "{ifname} {ipaddr}",
-    "on-click": "nm-connection-editor"
-  },
-
+  // Only visible while a device is connected.
   "bluetooth": {
-    "format": "󰂯",
-    "format-disabled": "󰂲",
-    "format-connected": "󰂱 {num_connections}",
-    "on-click": "blueman-manager"
+    "format": "",
+    "format-connected": "󰂱",
+    "tooltip-format-connected": "{device_enumerate}",
+    "tooltip-format-enumerate-connected": "{device_alias}",
+    "on-click": "~/.config/hypr/scripts/hypr-settings"
   },
 
   "battery": {
     "states": { "warning": 25, "critical": 12 },
-    "format": "{icon} {capacity}%",
-    "format-charging": "󰂄 {capacity}%",
-    "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰁹"]
-  },
-
-  "tray": { "icon-size": 18, "spacing": 8 }
+    "format": "{icon}",
+    "format-charging": "{icon}",
+    "format-plugged": "{icon}",
+    "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰁹"],
+    "tooltip-format": "{capacity}% · {timeTo}",
+    "on-click": "~/.config/hypr/scripts/hypr-settings"
+  }
 }

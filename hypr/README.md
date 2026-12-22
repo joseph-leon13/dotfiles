@@ -22,19 +22,43 @@ kitty is the terminal and its remote-control settings are untouched (Khimaira ro
 
 ## Keys (Super = Windows key)
 
+Full, illustrated reference: the "Hyprland field guide" artifact (local copy ~/Documents/hyprland-guide.html).
+
 | Keys | Action |
 |---|---|
-| Super+Return | kitty |
+| Super+Space / Super+A | app launcher (type to search) / touch-friendly app grid |
+| Super+Return · Super+B · Super+E | kitty · default browser · Files |
 | Super+Shift+C / Super+Shift+X | Claude Code / Codex in kitty (in `~`) |
-| Super+Space | launcher (fuzzel) · Super+A app grid (touch-friendly) |
-| Super+Q | close window · Super+F fullscreen · Super+T float |
-| Super+1…0 / Super+Shift+1…0 | go to / move window to workspace |
-| Super+S | scratchpad workspace |
-| Super+K | on-screen keyboard (also the ⌨ button in the bar) |
-| Super+V | clipboard history |
-| Super+L | lock · Super+Shift+E log out · Super+Shift+R reload config |
+| Super+Shift+T | Notebook Tutor (3ntropy: starts backend if needed, opens or focuses it) |
+| Super+Q · Super+F · Super+T | close · fullscreen · float/tile |
+| Super+C · Super+Shift+P · Super+P · Super+J | centre floating · pin · pseudo-tile · flip split |
+| Super+arrows · Alt+Tab / Alt+Shift+Tab | focus by direction · cycle windows |
+| Super+Shift+arrows · Super+Ctrl+arrows | move (swap) window · resize (hold to repeat) |
+| Super+left-drag / right-drag | move / resize with the mouse |
+| Super+1…0 / Super+Shift+1…0 | go to / send window to workspace |
+| Super+Tab / Super+Shift+Tab · Super+scroll | next / previous used workspace |
+| Super+S / Super+Shift+S | scratchpad: show / send window |
+| Super+G · Super+] / Super+[ | tab group toggle · next / previous tab |
+| Super+I | settings menu: Wi-Fi, Bluetooth, sound, power profile, battery, touchpad, appearance |
+| Super+K · Super+V | on-screen keyboard · clipboard history |
 | Print / Shift+Print | region → clipboard / full screen → ~/Pictures |
+| Super+L · Super+Shift+R · Super+Shift+E | lock · reload config · log out |
 | 3-finger swipe (touchpad) | switch workspace |
+
+## Settings (Super+I, or tap Wi-Fi/volume/battery in the bar)
+
+Per-machine state lives outside dotfiles in `~/.local/state/hypr/` (written only by the menu):
+`settings.json` (source of truth), `settings.lua` (a table hyprland.lua reads: touchpad options,
+pointer speed, which gestures are on) and `hypridle.conf` (dim/lock/screen-off/sleep timings, with
+separate sleep times on battery and plugged in). Touchpad/gesture changes apply via `hyprctl reload`
+in laptop mode only (a reload in tablet mode would undo the tablet daemon's rotation).
+
+- Power profile: in the menu (power-profiles-daemon).
+- Battery health: UPower's charge limit (75–80% on 3ntropy), switched without root.
+- Lid close → suspend is systemd-logind; changing it needs root.
+- Gestures (ids in hyprland.lua `gestures`): 3 fingers ←→ workspace, ↑ app grid, ↓ scratchpad;
+  4 fingers drag = move window, pinch out = fullscreen, pinch in = float; 3-finger pinch in =
+  close (off by default). A 4-finger "swipe" shadows every 4-finger direction, hence the pinches.
 
 ## Tablet mode — 3ntropy only (`scripts/hypr-tablet`, log: `~/.cache/hypr-tablet.log`)
 
@@ -42,6 +66,14 @@ kitty is the terminal and its remote-control settings are untouched (Khimaira ro
 - Unfold → inputs back on; rotation locked to normal (same as GNOME).
 - Fold switch: `/sys/devices/platform/thinkpad_acpi/hotkey_tablet_mode`. Orientation: `monitor-sensor`.
 - If the touchpad ever stays dead after unfolding, `~/fix-touchpad-tablet-mode.sh` still works.
+
+## Look
+
+Modelled on GNOME: waybar is a solid black top bar (workspace dots, centred clock, one status
+cluster that opens Settings); windows have 12 px rounding, soft shadows and a faint 1 px focus
+outline; fuzzel and mako use Adwaita Sans with dark rounded panels. Noisy system entries (Avahi,
+Advanced Network Configuration, ...) are hidden from launchers via NoDisplay overrides in
+~/.local/share/applications (machine-local).
 
 ## Not included (yet)
 

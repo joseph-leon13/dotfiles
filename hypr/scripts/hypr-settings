@@ -1,0 +1,353 @@
+#!/usr/bin/env python3
+"""Settings menu for the Hyprland session (Super+I or the gear in the bar).
+
+Hyprland has no settings app and GNOME Settings' touchpad/power pages don't apply here, so this
+menu is the one place for everyday settings. Per-machine choices live outside dotfiles in
+~/.local/state/hypr/ (each laptop keeps its own):
+  settings.json   menu state (source of truth)
+  settings.lua    a plain Lua table hyprland.lua reads at startup: touchpad options, pointer speed,
+                  which gestures are on
+  hypridle.conf   dim / lock / screen-off / sleep timings (hypridle is restarted on change)
+Touchpad and gesture changes are applied with `hyprctl reload` in laptop mode. In tablet mode
+the touchpad is off anyway, and a reload would undo the tablet daemon's rotation, so they wait
+until the laptop is unfolded and the menu is opened again (or the next login).
+Charge limit: UPower's battery-health threshold (no root needed, same switch as GNOME).
+Menus are fuzzel in dmenu mode.
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+STATE_DIR = Path.home() / ".local" / "state" / "hypr"
+STATE_JSON = STATE_DIR / "settings.json"
+STATE_LUA = STATE_DIR / "settings.lua"
+IDLE_CONF = STATE_DIR / "hypridle.conf"
+TABLET_MODE = Path("/sys/devices/platform/thinkpad_acpi/hotkey_tablet_mode")
+BATTERY = Path("/sys/class/power_supply/BAT0")
+UPOWER_BATTERY = "/org/freedesktop/UPower/devices/battery_BAT0"
+POWERPROFILESCTL = ["/usr/bin/python3", "/usr/bin/powerprofilesctl"]  # avoid venv pythons on PATH
+
+SPEEDS = {"slow": -0.4, "normal": 0.0, "fast": 0.4}
+
+# Must match the ids and defaults in hyprland.lua's `gestures` table.
+GESTURES = [
+    ("workspace", True, "3 fingers left/right: switch workspace"),
+    ("app-grid", True, "3 fingers up: app grid"),
+    ("scratchpad", True, "3 fingers down: show/hide scratchpad"),
+    ("move", True, "4 fingers drag: move the window"),
+    ("fullscreen", True, "4 fingers pinch out: fullscreen"),
+    ("float", True, "4 fingers pinch in: float/tile"),
+    ("close", False, "3 fingers pinch in: close the window"),
+]
+
+# Idle timings in seconds; 0 means never.
+IDLE_DEFAULTS = {"dim": 240, "lock": 300, "screen_off": 330, "sleep_battery": 900, "sleep_ac": 0}
+IDLE_LABELS = {
+    "dim": "Dim the screen after",
+    "lock": "Lock the screen after",
+    "screen_off": "Turn the screen off after",
+    "sleep_battery": "Sleep on battery after",
+    "sleep_ac": "Sleep when plugged in after",
+}
+IDLE_CHOICES = [60, 120, 180, 240, 300, 600, 900, 1800, 3600, 0]
+
+
+def menu(prompt: str, options: list[str]) -> str | None:
+    """Show a fuzzel menu; return the chosen line or None if dismissed."""
+    result = subprocess.run(
+        ["fuzzel", "--dmenu", "--prompt", f"{prompt}  ", "--width", "52", "--lines", str(min(len(options), 14))],
+        input="\n".join(options), capture_output=True, text=True,
+    )
+    return result.stdout.strip() or None
+
+
+def notify(text: str) -> None:
+    subprocess.run(["notify-send", "Settings", text], check=False)
+
+
+def launch(*cmd: str) -> None:
+    subprocess.Popen(list(cmd), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def human(seconds: int) -> str:
+    if seconds == 0:
+        return "never"
+    return f"{seconds // 60} min" if seconds < 3600 else f"{seconds // 3600} h"
+
+
+# ---------- state ----------
+
+def load_state() -> dict:
+    defaults = {
+        "touchpad": {"natural_scroll": False, "tap_to_click": True, "disable_while_typing": True, "speed": "normal",
+                     "swipe_invert": False},
+        "gestures": {gid: on for gid, on, _ in GESTURES},
+        "idle": dict(IDLE_DEFAULTS),
+    }
+    try:
+        saved = json.loads(STATE_JSON.read_text())
+    except (OSError, json.JSONDecodeError):
+        saved = {}
+    for key in defaults:
+        defaults[key].update(saved.get(key, {}))
+    return defaults
+
+
+def touchpad_devices() -> list[str]:
+    """Hyprland names of the touchpad pointers (the T14s exposes '...-touchpad' and '...-mouse')."""
+    try:
+        devices = json.loads(subprocess.run(["hyprctl", "devices", "-j"], capture_output=True, text=True).stdout)
+    except (json.JSONDecodeError, OSError):
+        return []
+    names = [m.get("name", "") for m in devices.get("mice", [])]
+    return [n for n in names if "touchpad" in n or n.startswith("syna")]
+
+
+def lua_value(value) -> str:
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, (int, float)):
+        return repr(value)
+    return json.dumps(value)  # strings: JSON quoting is valid Lua for these simple names
+
+
+def render_settings_lua(state: dict) -> str:
+    tp = state["touchpad"]
+    devices = ", ".join(lua_value(n) for n in touchpad_devices())
+    gestures = ", ".join(f'["{gid}"] = {lua_value(on)}' for gid, on in state["gestures"].items())
+    return (
+        "-- Generated by hypr-settings (Super+I). Change settings through the menu, not by hand.\n"
+        "return {\n"
+        "    touchpad = {\n"
+        f"        natural_scroll = {lua_value(tp['natural_scroll'])},\n"
+        f"        tap_to_click = {lua_value(tp['tap_to_click'])},\n"
+        f"        disable_while_typing = {lua_value(tp['disable_while_typing'])},\n"
+        f"        speed = {lua_value(SPEEDS[tp['speed']])},\n"
+        f"        swipe_invert = {lua_value(tp['swipe_invert'])},\n"
+        f"        devices = {{ {devices} }},\n"
+        "    },\n"
+        f"    gestures = {{ {gestures} }},\n"
+        "}\n"
+    )
+
+
+def render_hypridle(idle: dict) -> str:
+    ac = "/sys/class/power_supply/AC/online"
+    blocks = [
+        "# Generated by hypr-settings (Super+I > Power & battery). Change timings through the menu.",
+        "general {",
+        "    lock_cmd = pidof hyprlock || hyprlock",
+        "    before_sleep_cmd = loginctl lock-session",
+        "    after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({action = \"on\"})'",
+        "}",
+    ]
+
+    def listener(seconds: int, on_timeout: str, on_resume: str | None = None) -> None:
+        if seconds <= 0:
+            return
+        blocks.extend(["listener {", f"    timeout = {seconds}", f"    on-timeout = {on_timeout}"])
+        if on_resume:
+            blocks.append(f"    on-resume = {on_resume}")
+        blocks.append("}")
+
+    listener(idle["dim"], "brightnessctl -s set 10", "brightnessctl -r")
+    listener(idle["lock"], "loginctl lock-session")
+    listener(idle["screen_off"], "hyprctl dispatch 'hl.dsp.dpms({action = \"off\"})'",
+             "hyprctl dispatch 'hl.dsp.dpms({action = \"on\"})'")
+    # The battery/AC check happens when the timer fires.
+    listener(idle["sleep_battery"], f"sh -c '[ \"$(cat {ac})\" = 0 ] && systemctl suspend'")
+    listener(idle["sleep_ac"], f"sh -c '[ \"$(cat {ac})\" = 1 ] && systemctl suspend'")
+    return "\n".join(blocks) + "\n"
+
+
+def save(state: dict) -> None:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    STATE_JSON.write_text(json.dumps(state, indent=2))
+    STATE_LUA.write_text(render_settings_lua(state))
+
+
+def in_tablet_mode() -> bool:
+    try:
+        return TABLET_MODE.read_text().strip() == "1"
+    except OSError:
+        return False
+
+
+def apply_input_settings() -> None:
+    """Reload Hyprland so touchpad/gesture changes take effect (laptop mode only)."""
+    if in_tablet_mode():
+        notify("Saved. It takes effect after you unfold the laptop and reopen Settings, or at next login.")
+        return
+    subprocess.run(["hyprctl", "reload"], capture_output=True, check=False)
+    errors = subprocess.run(["hyprctl", "configerrors"], capture_output=True, text=True).stdout.strip()
+    if errors:
+        notify(f"Saved, but the config reported: {errors[:200]}")
+
+
+def apply_idle(state: dict) -> None:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    IDLE_CONF.write_text(render_hypridle(state["idle"]))
+    subprocess.run(["pkill", "-x", "hypridle"], check=False)
+    launch("hypridle", "-c", str(IDLE_CONF))
+
+
+# ---------- menus ----------
+
+def onoff(value: bool) -> str:
+    return "on" if value else "off"
+
+
+def gestures_menu() -> None:
+    while True:
+        state = load_state()
+        options = [f"[{'x' if state['gestures'][gid] else ' '}] {label}" for gid, _, label in GESTURES]
+        choice = menu("Gestures (pick to switch)", options + ["← Back"])
+        if choice is None or choice.startswith("←"):
+            return
+        for gid, _, label in GESTURES:
+            if choice.endswith(label):
+                state["gestures"][gid] = not state["gestures"][gid]
+        save(state)
+        apply_input_settings()
+
+
+def touchpad_menu() -> None:
+    while True:
+        state = load_state()
+        tp = state["touchpad"]
+        options = [
+            f"Gestures ({sum(state['gestures'].values())} on) →",
+            f"Natural scrolling: {onoff(tp['natural_scroll'])}",
+            f"Tap to click: {onoff(tp['tap_to_click'])}",
+            f"Disable while typing: {onoff(tp['disable_while_typing'])}",
+            f"Pointer speed: {tp['speed']}",
+            "Workspace swipe: " + ("content follows fingers" if tp["swipe_invert"] else "goes the way you swipe"),
+            "← Back",
+        ]
+        choice = menu("Touchpad", options)
+        if choice is None or choice.startswith("←"):
+            return
+        if choice.startswith("Gestures"):
+            gestures_menu()
+            continue
+        if choice.startswith("Natural"):
+            tp["natural_scroll"] = not tp["natural_scroll"]
+        elif choice.startswith("Tap"):
+            tp["tap_to_click"] = not tp["tap_to_click"]
+        elif choice.startswith("Disable"):
+            tp["disable_while_typing"] = not tp["disable_while_typing"]
+        elif choice.startswith("Workspace swipe"):
+            tp["swipe_invert"] = not tp["swipe_invert"]
+        elif choice.startswith("Pointer"):
+            speed = menu("Pointer speed", list(SPEEDS))
+            if speed not in SPEEDS:
+                continue
+            tp["speed"] = speed
+        save(state)
+        apply_input_settings()
+
+
+def upower_property(name: str) -> str:
+    out = subprocess.run(["busctl", "get-property", "org.freedesktop.UPower", UPOWER_BATTERY,
+                          "org.freedesktop.UPower.Device", name], capture_output=True, text=True).stdout.split()
+    return out[-1] if out else "?"
+
+
+def charge_limit_menu() -> None:
+    enabled = upower_property("ChargeThresholdEnabled") == "true"
+    start, end = upower_property("ChargeStartThreshold"), upower_property("ChargeEndThreshold")
+    choice = menu("Battery health", [
+        f"Limit charging to {end}% (resume below {start}%): {onoff(enabled)}  — switch",
+        "← Back",
+    ])
+    if choice and choice.startswith("Limit"):
+        result = subprocess.run(["busctl", "call", "org.freedesktop.UPower", UPOWER_BATTERY,
+                                 "org.freedesktop.UPower.Device", "EnableChargeThreshold", "b",
+                                 "false" if enabled else "true"], capture_output=True, text=True)
+        if result.returncode == 0:
+            notify(f"Charge limit {'off: charging to 100%' if enabled else f'on: stops at {end}%'}")
+        else:
+            notify(f"Couldn't change the charge limit: {result.stderr.strip()[:160]}")
+
+
+def idle_menu() -> None:
+    while True:
+        state = load_state()
+        idle = state["idle"]
+        options = [f"{IDLE_LABELS[key]}: {human(idle[key])}" for key in IDLE_LABELS] + ["← Back"]
+        choice = menu("Sleep & screen", options)
+        if choice is None or choice.startswith("←"):
+            return
+        for key, label in IDLE_LABELS.items():
+            if choice.startswith(label):
+                picked = menu(label, [human(s) for s in IDLE_CHOICES])
+                if picked:
+                    idle[key] = next(s for s in IDLE_CHOICES if human(s) == picked)
+                    save(state)
+                    apply_idle(state)
+                    notify(f"{label} {picked}")
+
+
+def power_profile_menu() -> None:
+    current = subprocess.run(POWERPROFILESCTL + ["get"], capture_output=True, text=True).stdout.strip()
+    labels = {"power-saver": "Power saver (longest battery)", "balanced": "Balanced", "performance": "Performance"}
+    choice = menu("Power profile", [("● " if key == current else "  ") + label for key, label in labels.items()])
+    for key, label in labels.items():
+        if choice and choice.endswith(label):
+            subprocess.run(POWERPROFILESCTL + ["set", key], check=False)
+            notify(f"Power profile: {label}")
+
+
+def battery_status() -> None:
+    read = lambda name: (BATTERY / name).read_text().strip() if (BATTERY / name).exists() else "?"  # noqa: E731
+    notify(f"Battery {read('capacity')}% · {read('status')}\n"
+           f"Charging: starts below {read('charge_control_start_threshold')}%, "
+           f"stops at {read('charge_control_end_threshold')}%")
+
+
+def power_menu() -> None:
+    while True:
+        choice = menu("Power & battery", [
+            "Power profile →",
+            "Sleep & screen timings →",
+            "Battery health (charge limit) →",
+            "Battery status",
+            "When I close the lid: how to change",
+            "← Back",
+        ])
+        if choice is None or choice.startswith("←"):
+            return
+        if choice.startswith("Power profile"):
+            power_profile_menu()
+        elif choice.startswith("Sleep"):
+            idle_menu()
+        elif choice.startswith("Battery health"):
+            charge_limit_menu()
+        elif choice.startswith("Battery status"):
+            battery_status()
+        elif choice.startswith("When I close"):
+            notify("Closing the lid suspends (systemd-logind). To change it, ask Claude: it needs one "
+                   "sudo command editing /etc/systemd/logind.conf.d/.")
+
+
+def main() -> int:
+    items = {
+        "Wi-Fi": lambda: launch("nm-connection-editor"),
+        "Bluetooth": lambda: launch("blueman-manager"),
+        "Sound": lambda: launch("pavucontrol"),
+        "Power & battery →": power_menu,
+        "Touchpad & gestures →": touchpad_menu,
+        "Appearance (theme, fonts, cursor)": lambda: launch("nwg-look"),
+        "Edit Hyprland config": lambda: launch("kitty", "--title", "Hyprland config", "nvim",
+                                               str(Path.home() / ".config" / "hypr" / "hyprland.lua")),
+    }
+    choice = menu("Settings", list(items))
+    if choice in items:
+        items[choice]()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

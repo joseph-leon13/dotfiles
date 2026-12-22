@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Waybar custom module: the on-screen-keyboard button, shown only in tablet mode (empty text hides it).
+mode=/sys/devices/platform/thinkpad_acpi/hotkey_tablet_mode
+if [ -r "$mode" ] && [ "$(cat "$mode")" = 1 ]; then
+    printf '{"text":"󰌌","tooltip":"On-screen keyboard (Super+K)"}\n'
+else
+    printf '{"text":""}\n'
+fi
