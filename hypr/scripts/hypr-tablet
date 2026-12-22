@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Tablet-mode daemon for Hyprland on the ThinkPad T14s 2-in-1 Gen 1.
+
+Replaces what GNOME does automatically:
+  * fold to tablet  -> disable keyboard, touchpad and TrackPoint; enable auto-rotation
+  * unfold          -> re-enable them; rotate back to normal and lock rotation (like GNOME)
+  * rotation        -> rotate the panel AND the pen/touch input together
+
+Inputs:
+  * tablet mode: /sys/devices/platform/thinkpad_acpi/hotkey_tablet_mode ("ThinkPad Extra Buttons";
+    the "Intel HID switches" device is unreliable on this model and libinput ignores it via a quirk)
+  * orientation: `monitor-sensor --accel` (iio-sensor-proxy). It block-buffers stdout when piped,
+    so it runs on a pseudo-terminal to get one line per change.
+
+Output: `hyprctl eval '<lua>'` (Hyprland 0.57 Lua API). Log: ~/.cache/hypr-tablet.log
+"""
+
+import json
+import os
+import pty
+import re
+import select
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+TABLET_MODE_PATH = Path("/sys/devices/platform/thinkpad_acpi/hotkey_tablet_mode")
+LOG_PATH = Path.home() / ".cache" / "hypr-tablet.log"
+POLL_SECONDS = 1.0
+
+# Hyprland transform for each accelerometer orientation (0 normal, 1 90°, 2 180°, 3 270°).
+TRANSFORM_FOR_ORIENTATION = {"normal": 0, "left-up": 1, "bottom-up": 2, "right-up": 3}
+ORIENTATION_RE = re.compile(r"orientation(?: changed)?:\s*([a-z-]+)")
+
+# Input devices to switch off in tablet mode (Hyprland device names, matched by substring).
+TABLET_DISABLED_DEVICE_HINTS = ("at-translated-set-2-keyboard", "touchpad", "trackpoint")
+
+
+def log(message: str) -> None:
+    """Append a timestamped line to the log, keeping it bounded."""
+    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    if LOG_PATH.exists() and LOG_PATH.stat().st_size > 200_000:
+        LOG_PATH.write_text("")
+    with LOG_PATH.open("a") as handle:
+        handle.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {message}\n")
+
+
+def hyprctl_eval(lua: str) -> None:
+    """Run a Lua snippet in the running Hyprland instance; log failures instead of crashing."""
+    result = subprocess.run(["hyprctl", "eval", lua], capture_output=True, text=True, timeout=5)
+    output = (result.stdout + result.stderr).strip()
+    if result.returncode != 0 or (output and output.lower() not in ("ok", "")):
+        log(f"hyprctl eval failed (rc={result.returncode}): {output[:300]} | lua: {lua[:200]}")
+
+
+def internal_output() -> str:
+    """Name of the built-in panel (eDP-*), falling back to eDP-1."""
+    try:
+        monitors = json.loads(subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True,
+                                             text=True, timeout=5).stdout)
+        for monitor in monitors:
+            if monitor.get("name", "").startswith("eDP"):
+                return monitor["name"]
+    except (json.JSONDecodeError, subprocess.SubprocessError, OSError) as exc:
+        log(f"could not list monitors: {exc}")
+    return "eDP-1"
+
+
+def tablet_mode_devices() -> list[str]:
+    """Hyprland names of the keyboard/touchpad/TrackPoint that tablet mode disables."""
+    try:
+        devices = json.loads(subprocess.run(["hyprctl", "devices", "-j"], capture_output=True,
+                                            text=True, timeout=5).stdout)
+    except (json.JSONDecodeError, subprocess.SubprocessError, OSError) as exc:
+        log(f"could not list devices: {exc}")
+        return []
+    names = {entry.get("name", "") for group in ("keyboards", "mice") for entry in devices.get(group, [])}
+    return sorted(name for name in names if any(hint in name for hint in TABLET_DISABLED_DEVICE_HINTS))
+
+
+def read_tablet_mode() -> bool | None:
+    """True in tablet (folded) mode; None if the switch can't be read."""
+    try:
+        return TABLET_MODE_PATH.read_text().strip() == "1"
+    except OSError:
+        return None
+
+
+def apply_transform(output: str, transform: int) -> None:
+    """Rotate the panel and map pen + touch input to the same rotation."""
+    hyprctl_eval(
+        f'hl.monitor({{ output = "{output}", mode = "preferred", position = "auto", scale = 1, '
+        f'transform = {transform} }}) '
+        f'hl.config({{ input = {{ tablet = {{ transform = {transform} }}, '
+        f'touchdevice = {{ transform = {transform} }} }} }})'
+    )
+    log(f"transform {output} -> {transform}")
+
+
+def set_devices_enabled(enabled: bool) -> None:
+    """Enable or disable the laptop's keyboard, touchpad and TrackPoint."""
+    for name in tablet_mode_devices():
+        hyprctl_eval(f'hl.device({{ name = "{name}", enabled = {str(enabled).lower()} }})')
+    log(f"keyboard/touchpad {'enabled' if enabled else 'disabled'}")
+
+
+def start_sensor() -> tuple[subprocess.Popen, int]:
+    """Start monitor-sensor on a pseudo-terminal so its output is line-buffered."""
+    master, slave = pty.openpty()
+    process = subprocess.Popen(["monitor-sensor", "--accel"], stdout=slave, stderr=slave, close_fds=True)
+    os.close(slave)
+    return process, master
+
+
+def main() -> int:
+    """Run the tablet-mode loop until Hyprland exits."""
+    log("starting")
+    output = internal_output()
+    sensor, sensor_fd = start_sensor()
+    buffer = ""
+    orientation = "normal"
+    tablet = None            # unknown until first read, so the first state is always applied
+    applied_transform = None
+
+    while os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        ready, _, _ = select.select([sensor_fd], [], [], POLL_SECONDS)
+        if ready:
+            try:
+                chunk = os.read(sensor_fd, 4096).decode(errors="replace")
+            except OSError:
+                chunk = ""
+            if not chunk:  # sensor process died: restart it
+                log("monitor-sensor exited; restarting")
+                sensor.wait(timeout=1)
+                sensor, sensor_fd = start_sensor()
+                continue
+            buffer += chunk
+            *lines, buffer = buffer.replace("\r", "").split("\n")
+            for line in lines:
+                match = ORIENTATION_RE.search(line)
+                if match and match.group(1) in TRANSFORM_FOR_ORIENTATION:
+                    orientation = match.group(1)
+
+        now_tablet = read_tablet_mode()
+        if now_tablet is not None and now_tablet != tablet:
+            tablet = now_tablet
+            log(f"tablet mode {'ON' if tablet else 'OFF'}")
+            set_devices_enabled(not tablet)
+
+        # Rotation follows the sensor only in tablet mode; laptop mode is locked to normal.
+        wanted = TRANSFORM_FOR_ORIENTATION[orientation] if tablet else 0
+        if wanted != applied_transform:
+            apply_transform(output, wanted)
+            applied_transform = wanted
+
+    sensor.terminate()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,52 @@
+/* One Dark, matching kitty/nvim. Generous padding so modules are easy finger/pen targets. */
+* {
+  font-family: "JetBrainsMono Nerd Font", "Symbols Nerd Font", "Cantarell", sans-serif;
+  font-size: 14px;
+  min-height: 0;
+}
+
+window#waybar {
+  background: rgba(40, 44, 52, 0.92);
+  color: #abb2bf;
+}
+
+#custom-apps,
+#custom-osk,
+#workspaces button,
+#clock,
+#pulseaudio,
+#backlight,
+#network,
+#bluetooth,
+#battery,
+#tray {
+  padding: 0 12px;
+  margin: 4px 0;
+  border-radius: 8px;
+}
+
+#custom-apps,
+#custom-osk {
+  font-size: 18px;
+  color: #61afef;
+}
+
+#workspaces button {
+  color: #5c6370;
+  min-width: 32px;
+}
+
+#workspaces button.active {
+  color: #282c34;
+  background: #61afef;
+}
+
+#workspaces button:hover,
+#custom-apps:hover,
+#custom-osk:hover {
+  background: #3e4452;
+}
+
+#battery.warning { color: #e5c07b; }
+#battery.critical { color: #e06c75; }
+#pulseaudio.muted { color: #5c6370; }

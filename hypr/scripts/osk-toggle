@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Toggle the squeekboard on-screen keyboard (sm.puri.OSK0 on the session bus). Usage: osk-toggle [show|hide]
+set -euo pipefail
+
+call() { busctl call --user sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b "$1"; }
+
+if ! busctl --user status sm.puri.OSK0 >/dev/null 2>&1; then
+    squeekboard >/dev/null 2>&1 &
+    sleep 0.5
+fi
+
+case "${1:-toggle}" in
+    show) call true ;;
+    hide) call false ;;
+    *)
+        visible=$(busctl get-property --user sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible | awk '{print $2}')
+        if [ "$visible" = "true" ]; then call false; else call true; fi
+        ;;
+esac

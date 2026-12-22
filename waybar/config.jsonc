@@ -1,0 +1,76 @@
+// Waybar for Hyprland on the T14s 2-in-1. Taller than usual so every module is a comfortable
+// finger/pen target in tablet mode. Tap targets: app grid, workspaces, on-screen keyboard.
+{
+  "layer": "top",
+  "position": "top",
+  "height": 38,
+  "spacing": 6,
+
+  "modules-left": ["custom/apps", "hyprland/workspaces", "hyprland/window"],
+  "modules-center": ["clock"],
+  "modules-right": ["custom/osk", "pulseaudio", "backlight", "network", "bluetooth", "battery", "tray"],
+
+  "custom/apps": {
+    "format": "󰀻",
+    "tooltip-format": "Apps (Super+A)",
+    "on-click": "nwg-drawer"
+  },
+
+  "custom/osk": {
+    "format": "󰌌",
+    "tooltip-format": "On-screen keyboard (Super+K)",
+    "on-click": "~/.config/hypr/scripts/osk-toggle"
+  },
+
+  "hyprland/workspaces": {
+    "format": "{id}",
+    "on-click": "activate",
+    "persistent-workspaces": { "*": 4 }
+  },
+
+  "hyprland/window": { "max-length": 50, "separate-outputs": true },
+
+  "clock": {
+    "format": "{:%a %b %d  %H:%M}",
+    "tooltip-format": "<tt>{calendar}</tt>"
+  },
+
+  "pulseaudio": {
+    "format": "{icon} {volume}%",
+    "format-muted": "󰝟 muted",
+    "format-icons": { "default": ["󰕿", "󰖀", "󰕾"] },
+    "on-click": "swayosd-client --output-volume mute-toggle",
+    "on-scroll-up": "swayosd-client --output-volume raise",
+    "on-scroll-down": "swayosd-client --output-volume lower"
+  },
+
+  "backlight": {
+    "format": "󰃠 {percent}%",
+    "on-scroll-up": "swayosd-client --brightness raise",
+    "on-scroll-down": "swayosd-client --brightness lower"
+  },
+
+  "network": {
+    "format-wifi": "󰖩 {essid}",
+    "format-ethernet": "󰈀 wired",
+    "format-disconnected": "󰖪 offline",
+    "tooltip-format": "{ifname} {ipaddr}",
+    "on-click": "nm-connection-editor"
+  },
+
+  "bluetooth": {
+    "format": "󰂯",
+    "format-disabled": "󰂲",
+    "format-connected": "󰂱 {num_connections}",
+    "on-click": "blueman-manager"
+  },
+
+  "battery": {
+    "states": { "warning": 25, "critical": 12 },
+    "format": "{icon} {capacity}%",
+    "format-charging": "󰂄 {capacity}%",
+    "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰁹"]
+  },
+
+  "tray": { "icon-size": 18, "spacing": 8 }
+}
