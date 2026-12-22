@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# kh-tmux: a persistent Khimaira workspace in tmux.
+#
+#   kh-tmux            create (or re-attach to) the "khimaira" session on THIS machine
+#   kh-tmux desktop    attach to the desktop's "khimaira" session over ssh (creates it there if missing)
+#   kh-tmux ls         list sessions here and on the desktop
+#
+# The local session has three windows:
+#   1 claude  - a Claude Code session in the khimaira repo (your coordinator or master)
+#   2 daemon  - the local daemon's version, refreshed every 60 s, then its log
+#   3 shell   - a plain shell in the repo
+# Closing kitty, an ssh drop or a laptop sleep does NOT end the session: run kh-tmux again to get it back.
+set -euo pipefail
+
+SESSION="${KH_TMUX_SESSION:-khimaira}"
+REPO="${KH_REPO:-$HOME/dev/khimaira}"
+DAEMON_PORT="${KH_DAEMON_PORT:-8740}"
+# Command typed into the claude window, e.g. KH_CLAUDE_CMD="claude --resume <session-id>".
+CLAUDE_CMD="${KH_CLAUDE_CMD:-claude}"
+
+command -v tmux >/dev/null || { echo "kh-tmux: tmux is not installed (sudo pacman -S tmux)" >&2; exit 1; }
+
+case "${1:-}" in
+  desktop)
+    exec ssh -t desktop "tmux new-session -A -s '$SESSION' -c ~/dev/khimaira" ;;
+  ls)
+    echo "== $(hostname)"; tmux ls 2>/dev/null || echo "(no sessions)"
+    echo "== desktop"; ssh -o BatchMode=yes -o ConnectTimeout=5 desktop 'tmux ls 2>/dev/null || echo "(no sessions)"'
+    exit 0 ;;
+  "") ;;
+  *) echo "usage: kh-tmux [desktop|ls]" >&2; exit 2 ;;
+esac
+
+if ! tmux has-session -t "$SESSION" 2>/dev/null; then
+  tmux new-session -d -s "$SESSION" -n claude -c "$REPO"
+  tmux select-pane -t "$SESSION:claude.1" -T coordinator
+  # Start Claude from an interactive login shell so ~/.bashrc (Linear key, PATH) is loaded.
+  tmux send-keys -t "$SESSION:claude.1" "$CLAUDE_CMD" Enter
+
+  tmux new-window -t "$SESSION" -n daemon -c "$REPO"
+  tmux select-pane -t "$SESSION:daemon.1" -T daemon-version
+  tmux send-keys -t "$SESSION:daemon.1" \
+    "watch -n 60 \"curl -s -m3 127.0.0.1:$DAEMON_PORT/api/version | python3 -m json.tool 2>/dev/null | grep -E 'git_sha|boot_time|stale' || echo 'daemon :$DAEMON_PORT not answering'\"" Enter
+  # Always target the new pane by id: an untargeted send-keys types into the pane kh-tmux was run from.
+  log_pane=$(tmux split-window -v -P -F '#{pane_id}' -t "$SESSION:daemon" -c "$REPO")
+  tmux select-pane -t "$log_pane" -T daemon-log
+  tmux send-keys -t "$log_pane" "journalctl --user -u khimaira-monitor.service -f -n 50 2>/dev/null || echo 'no local khimaira-monitor unit'" Enter
+
+  tmux new-window -t "$SESSION" -n shell -c "$REPO"
+  tmux select-window -t "$SESSION:claude"
+fi
+
+if [[ -n "${TMUX:-}" ]]; then exec tmux switch-client -t "$SESSION"; fi
+exec tmux attach-session -t "$SESSION"

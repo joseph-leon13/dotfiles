@@ -16,12 +16,15 @@ link() {
     fi
 
     mkdir -p "$(dirname "$dest")"
-    ln -sf "$src" "$dest"
+    # -n: replace an existing symlink-to-directory instead of following it
+    # (plain -sf created a stray self-link inside the repo, e.g. kitty/kitty).
+    ln -sfn "$src" "$dest"
     echo "Linked $dest → $src"
 }
 
 link "nvim"  "$HOME/.config/nvim"
 link "kitty" "$HOME/.config/kitty"
+link "tmux"  "$HOME/.config/tmux"
 
 # Claude Code — symlink individual files/dirs, not the whole .claude/
 # (Claude Code manages its own cache, sessions, etc. in ~/.claude/)
@@ -32,6 +35,8 @@ link "claude/commands"   "$HOME/.claude/commands"
 # Scripts
 mkdir -p "$HOME/bin"
 link "bin/roster" "$HOME/bin/roster"
+link "bin/kh-tmux" "$HOME/bin/kh-tmux"
+link "bin/kh-pane" "$HOME/bin/kh-pane"
 
 echo ""
 echo "Done. Open a new terminal and run 'nvim' to install plugins."

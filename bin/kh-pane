@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# kh-pane: the tmux versions of the terminal operations Khimaira does through `kitty @`.
+# Prototype for a future tmux terminal adapter; same verbs and the same safety rules as kitty.
+#
+#   kh-pane ls                       list every pane: id, pid, command, cwd, title
+#   kh-pane find <name>              pane id whose title is <name> (exact match)
+#   kh-pane read <pane> [lines]      print the pane's screen, or its last N lines of history
+#   kh-pane nudge <pane> [--queue]   content-free nudge for a Codex seat: "check chat" + Enter
+#                                     (--queue uses Tab instead of Enter, for a seat that is mid-turn)
+#   kh-pane name <name>              set THIS pane's title (what `kitty @ set-window-title` did)
+#   kh-pane whoami                   this pane's id (the $KITTY_WINDOW_ID equivalent)
+#   kh-pane launch <name> [cmd...]   open a split in this window running cmd, titled <name>
+#   kh-pane close <pane>             close a pane (asks first)
+#
+# A <pane> is a tmux pane id (%12), a target (khimaira:2.1) or a title given with `kh-pane name`.
+#
+# Safety, same as with kitty:
+#   - nudges are content-free; task content always goes over Khimaira chat, never keystrokes;
+#   - this tool never sends C-c (it kills a Codex seat).
+set -euo pipefail
+
+die() { echo "kh-pane: $*" >&2; exit 1; }
+command -v tmux >/dev/null || die "tmux is not installed"
+tmux info >/dev/null 2>&1 || die "no tmux server is running (start one with kh-tmux)"
+
+resolve() { # pane id, target or title -> pane id
+  local want="$1"
+  if [[ "$want" == %* || "$want" == *:* || "$want" == *.* ]]; then
+    tmux display-message -p -t "$want" '#{pane_id}' 2>/dev/null || die "no pane $want"
+    return
+  fi
+  local hits
+  hits=$(tmux list-panes -a -F '#{pane_id} #{pane_title}' | awk -v n="$want" '$2 == n {print $1}')
+  case $(printf '%s\n' "$hits" | grep -c .) in
+    1) printf '%s\n' "$hits" ;;
+    0) die "no pane titled '$want'" ;;
+    *) die "more than one pane titled '$want': $(echo $hits)" ;;
+  esac
+}
+
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  ls)
+    tmux list-panes -a -F '#{pane_id}	#{session_name}:#{window_index}.#{pane_index}	pid=#{pane_pid}	#{pane_current_command}	#{pane_current_path}	#{pane_title}' ;;
+  find)
+    [[ $# -eq 1 ]] || die "usage: kh-pane find <name>"
+    resolve "$1" ;;
+  read)
+    [[ $# -ge 1 ]] || die "usage: kh-pane read <pane> [lines]"
+    p=$(resolve "$1")
+    if [[ -n "${2:-}" ]]; then tmux capture-pane -p -J -S "-$2" -t "$p"
+    else tmux capture-pane -p -J -t "$p"; fi ;;
+  nudge)
+    [[ $# -ge 1 ]] || die "usage: kh-pane nudge <pane> [--queue]"
+    p=$(resolve "$1")
+    tmux send-keys -t "$p" -l "check chat"
+    sleep 0.3
+    if [[ "${2:-}" == "--queue" ]]; then tmux send-keys -t "$p" Tab
+    else tmux send-keys -t "$p" Enter; fi
+    sleep 1
+    echo "--- $p after nudge ---"; tmux capture-pane -p -J -t "$p" | tail -6 ;;   # never trust rc=0 alone
+  name)
+    [[ $# -eq 1 ]] || die "usage: kh-pane name <name>"
+    [[ -n "${TMUX_PANE:-}" ]] || die "not inside tmux"
+    tmux select-pane -t "$TMUX_PANE" -T "$1" ;;
+  whoami)
+    [[ -n "${TMUX_PANE:-}" ]] || die "not inside tmux"
+    echo "$TMUX_PANE" ;;
+  launch)
+    [[ $# -ge 1 ]] || die "usage: kh-pane launch <name> [cmd...]"
+    name="$1"; shift
+    p=$(tmux split-window -P -F '#{pane_id}' -c "#{pane_current_path}" "$@")
+    tmux select-pane -t "$p" -T "$name"
+    echo "$p" ;;
+  close)
+    [[ $# -eq 1 ]] || die "usage: kh-pane close <pane>"
+    p=$(resolve "$1")
+    read -r -p "close pane $p ($(tmux display-message -p -t "$p" '#{pane_current_command}'))? [y/N] " ok
+    [[ "$ok" == y ]] && tmux kill-pane -t "$p" ;;
+  ""|-h|--help)
+    sed -n '2,22p' "$0" ;;
+  *) die "unknown command '$cmd' (try kh-pane --help)" ;;
+esac
