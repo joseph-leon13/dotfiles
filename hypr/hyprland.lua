@@ -103,15 +103,15 @@ end)
 ---- LOOK AND FEEL ----
 -----------------------
 
--- Look modelled on GNOME/libadwaita: rounded corners, soft shadows, no coloured borders. The
--- focused window gets a faint light outline instead (a tiling desktop needs some focus cue).
+-- Look modelled on GNOME/libadwaita: rounded corners, soft shadows. The focused window gets a
+-- One Dark blue border and the others are slightly dimmed, so focus is obvious at a glance.
 hl.config({
     general = {
         gaps_in  = 4,
         gaps_out = 8,
-        border_size = 1,
+        border_size = 2,
         col = {
-            active_border   = "rgba(ffffff40)",
+            active_border   = "rgba(61afefee)",
             inactive_border = "rgba(ffffff10)",
         },
         resize_on_border = true,
@@ -124,6 +124,8 @@ hl.config({
         rounding_power = 2,
         active_opacity = 1.0,
         inactive_opacity = 1.0,
+        dim_inactive = true,
+        dim_strength = 0.15,
         shadow = { enabled = true, range = 18, render_power = 3, color = 0x80000000, color_inactive = 0x40000000 },
         blur = { enabled = true, size = 8, passes = 3, vibrancy = 0.17 },
     },
@@ -164,7 +166,7 @@ hl.config({
     input = {
         kb_layout  = "us",
         kb_options = "terminate:ctrl_alt_bksp",
-        follow_mouse = 1,
+        follow_mouse = 2,   -- click to select (like GNOME); hover no longer moves focus, scroll still does
         sensitivity = 0,
         touchpad = {
             natural_scroll = pick(user.touchpad.natural_scroll, false),
