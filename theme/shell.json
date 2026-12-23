@@ -1,0 +1,15 @@
+{
+  "bg": "#000000",
+  "surface": "#0b0f14",
+  "hover": "#11171d",
+  "line": "#1a2027",
+  "hairline": "#4a525b",
+  "muted": "#8a9199",
+  "text": "#c9ced3",
+  "ink": "#f2f4f5",
+  "signal": "#22e3ee",
+  "selected": "#0e7c84",
+  "red": "#f0716f",
+  "green": "#7fd8a4",
+  "yellow": "#e5c07b"
+}

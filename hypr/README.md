@@ -34,7 +34,9 @@ Full, illustrated reference: the "Hyprland field guide" artifact (local copy ~/D
 
 | Keys | Action |
 |---|---|
-| Super+Space / Super+A | app launcher (type to search) / touch-friendly app grid |
+| Super+Space / Super+A | Aether menu: apps, settings, requests (plain launcher without Aether) / touch-friendly app grid |
+| Super+Shift+Space | plain app launcher |
+| Super+D / Super+Shift+D · Super+U | talk to Aether / its whole window · watch Aether's own desktop |
 | Super+Return · Super+B · Super+E | kitty · default browser · Files |
 | Super+Shift+C / Super+Shift+X | Claude Code / Codex in kitty (in `~`) |
 | Super+Shift+T | Notebook Tutor (3ntropy: starts backend if needed, opens or focuses it) |
@@ -68,6 +70,14 @@ in laptop mode only (a reload in tablet mode would undo the tablet daemon's rota
   4 fingers drag = move window, pinch out = fullscreen, pinch in = float; 3-finger pinch in =
   close (off by default). A 4-finger "swipe" shadows every 4-finger direction, hence the pinches.
 
+## Aether's desktop shell
+
+With `~/dev/khimaira-aether` and `quickshell` installed, Aether's shell draws the bar, menu, notifications and
+volume/brightness popups. Without them waybar, fuzzel, mako and swayosd do, from the same config.
+Go back for one login: `systemctl --user stop aether-shell`, then start `waybar`, `mako` and `swayosd-server`.
+Set everything up with `~/dev/khimaira-aether/deploy/laptop/install.sh`.
+The lock screen stays hyprlock.
+
 ## Tablet mode — 3ntropy only (`scripts/hypr-tablet`, log: `~/.cache/hypr-tablet.log`)
 
 - Fold → keyboard, touchpad and TrackPoint off; screen auto-rotates with pen + touch input.
@@ -77,7 +87,7 @@ in laptop mode only (a reload in tablet mode would undo the tablet daemon's rota
 
 ## Look
 
-Modelled on GNOME: waybar is a solid black top bar (workspace dots, centred clock, one status
+Modelled on GNOME: the bar is a solid black top bar (workspace dots, centred clock, one status
 cluster that opens Settings); windows have 12 px rounding, soft shadows and a faint 1 px focus
 outline; fuzzel and mako use Adwaita Sans with dark rounded panels. Noisy system entries (Avahi,
 Advanced Network Configuration, ...) are hidden from launchers via NoDisplay overrides in

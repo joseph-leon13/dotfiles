@@ -44,6 +44,16 @@ end
 -- Colours of the current theme, written by scripts/khimaira-theme. Khimaira's own until then.
 local theme = loadTable(home .. "/.config/khimaira-theme/hyprland.lua")
 
+-- Aether, where it is installed: one window that drops over any workspace.
+local aether = home .. "/dev/khimaira-aether/deploy/laptop/open-aether"
+local aetherFile = io.open(aether, "r")
+if aetherFile then aetherFile:close() else aether = nil end
+-- Its desktop shell draws the bar, menu, notifications and level popups. Without it (or without
+-- quickshell) waybar, fuzzel, mako and swayosd do.
+local quickshell = aether and io.open("/usr/bin/quickshell", "r")
+if quickshell then quickshell:close() end
+local shell = quickshell and home .. "/dev/khimaira-aether/deploy/laptop/open-shell" or nil
+
 -- Shared values the host file can use or override.
 local ctx = {
     home     = home,
@@ -90,9 +100,13 @@ local sessionSetup = table.concat({
 hl.on("hyprland.start", function()
     hl.exec_cmd("sh -c '" .. sessionSetup .. "'")
     hl.exec_cmd("hyprpaper")           -- wallpaper: hyprpaper.conf
-    hl.exec_cmd("waybar")
-    hl.exec_cmd("mako")                -- freedesktop notifications (Khimaira desktop alerts)
-    hl.exec_cmd("swayosd-server")
+    if shell then
+        hl.exec_cmd(shell)
+    else
+        hl.exec_cmd("waybar")
+        hl.exec_cmd("mako")            -- freedesktop notifications (Khimaira desktop alerts)
+        hl.exec_cmd("swayosd-server")
+    end
     hl.exec_cmd("nm-applet --indicator")
     hl.exec_cmd("blueman-applet")
     -- Idle, lock and sleep timings: per-machine file from the settings menu, else the shipped default.
@@ -222,7 +236,9 @@ local term = ctx.terminal
 hl.bind(mod .. " + Return",     hl.dsp.exec_cmd(term))
 hl.bind(mod .. " + SHIFT + C",  hl.dsp.exec_cmd(term .. " --title Claude --directory " .. home .. " claude"))
 hl.bind(mod .. " + SHIFT + X",  hl.dsp.exec_cmd(term .. " --title Codex --directory " .. home .. " codex"))
-hl.bind(mod .. " + Space",      hl.dsp.exec_cmd(ctx.launcher))
+-- One menu for apps, settings and requests. Without Aether's shell it is the plain launcher.
+hl.bind(mod .. " + Space",      shell and hl.dsp.global("aether:menu") or hl.dsp.exec_cmd(ctx.launcher))
+hl.bind(mod .. " + SHIFT + Space", hl.dsp.exec_cmd(ctx.launcher))
 hl.bind(mod .. " + A",          hl.dsp.exec_cmd(ctx.appGrid))
 hl.bind(mod .. " + E",          hl.dsp.exec_cmd(ctx.fileManager))
 -- Default browser from xdg-settings (Firefox on 3ntropy), so each host opens its own default.
@@ -278,8 +294,30 @@ for i = 1, 10 do
     hl.bind(mod .. " + " .. key,         hl.dsp.focus({ workspace = i }))
     hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
--- Gesture and Super+S share one scratchpad. Opening it empty starts a terminal there,
--- so it is never just a dimmed screen.
+-- Aether waits hidden from login. Its desktop shell (apps/shell there) shows the overlay and the menu.
+-- Hiding either one ends listening. A task it is working on carries on.
+if aether then
+    hl.window_rule({
+        name  = "aether-overlay",
+        match = { class = "^chrome-127\\.0\\.0\\.1__display_.*" },
+        workspace = "special:aether silent",
+    })
+    -- Aether's own desktop is a window of a second Hyprland. Super+U looks at it. It keeps drawing
+    -- while hidden, so Aether can work there without taking the pointer or the keyboard.
+    hl.window_rule({
+        name  = "aether-desktop",
+        match = { class = "aquamarine" },
+        workspace = "special:aether-desktop silent",
+        no_initial_focus = true,
+        render_unfocused = true,
+    })
+    hl.bind(mod .. " + U",         hl.dsp.workspace.toggle_special("aether-desktop"))
+    hl.bind(mod .. " + D",         shell and hl.dsp.global("aether:talk") or hl.dsp.exec_cmd(aether .. " --toggle"))   -- talk over any app
+    hl.bind(mod .. " + SHIFT + D", hl.dsp.exec_cmd(aether .. " --toggle"))   -- the whole window
+    hl.on("hyprland.start", function() hl.exec_cmd(aether .. " --hidden") end)
+end
+-- Gesture and Super+S share one scratchpad. Opening it empty starts a terminal there, so it is
+-- never just a dimmed screen.
 hl.workspace_rule({ workspace = "special:scratch", on_created_empty = term })
 hl.bind(mod .. " + S",          hl.dsp.workspace.toggle_special("scratch"))
 hl.bind(mod .. " + SHIFT + S",  hl.dsp.window.move({ workspace = "special:scratch" }))
@@ -292,14 +330,17 @@ hl.bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 hl.bind("Print",                hl.dsp.exec_cmd("grim -g \"$(slurp)\" - | wl-copy"))
 hl.bind("SHIFT + Print",        hl.dsp.exec_cmd("grim " .. home .. "/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png"))
 
--- Laptop keys (with swayosd on-screen indicators)
+-- Laptop keys, with on-screen indicators
 local locked = { locked = true, repeating = true }
-hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("swayosd-client --output-volume raise"), locked)
-hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("swayosd-client --output-volume lower"), locked)
-hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("swayosd-client --output-volume mute-toggle"), locked)
-hl.bind("XF86AudioMicMute",      hl.dsp.exec_cmd("swayosd-client --input-volume mute-toggle"), locked)
-hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("swayosd-client --brightness raise"), locked)
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("swayosd-client --brightness lower"), locked)
+-- Aether's shell shows a popup for any volume change, so there these keys only change it.
+local function level(osd, plain) return shell and plain or hl.dsp.exec_cmd("swayosd-client " .. osd) end
+local sink, source = "@DEFAULT_AUDIO_SINK@", "@DEFAULT_AUDIO_SOURCE@"
+hl.bind("XF86AudioRaiseVolume",  level("--output-volume raise", hl.dsp.exec_cmd("wpctl set-volume -l 1.0 " .. sink .. " 5%+")), locked)
+hl.bind("XF86AudioLowerVolume",  level("--output-volume lower", hl.dsp.exec_cmd("wpctl set-volume " .. sink .. " 5%-")), locked)
+hl.bind("XF86AudioMute",         level("--output-volume mute-toggle", hl.dsp.exec_cmd("wpctl set-mute " .. sink .. " toggle")), { locked = true })
+hl.bind("XF86AudioMicMute",      level("--input-volume mute-toggle", hl.dsp.exec_cmd("wpctl set-mute " .. source .. " toggle")), { locked = true })
+hl.bind("XF86MonBrightnessUp",   level("--brightness raise", hl.dsp.global("aether:brighter")), locked)
+hl.bind("XF86MonBrightnessDown", level("--brightness lower", hl.dsp.global("aether:dimmer")), locked)
 hl.bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       { locked = true })
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })

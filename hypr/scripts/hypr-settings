@@ -35,7 +35,7 @@ SPEEDS = {"slow": -0.4, "normal": 0.0, "fast": 0.4}
 GESTURES = [
     ("workspace", True, "3 fingers left/right: switch workspace"),
     ("app-grid", True, "3 fingers up: app grid"),
-    ("scratchpad", True, "3 fingers down: show/hide scratchpad"),
+    ("scratchpad", True, "3 fingers down: drop-down terminal"),
     ("move", True, "4 fingers drag: move the window"),
     ("fullscreen", True, "4 fingers pinch out: fullscreen"),
     ("float", True, "4 fingers pinch in: float/tile"),
@@ -333,6 +333,11 @@ def power_menu() -> None:
 
 
 def main() -> int:
+    # Aether's menu opens these two directly.
+    direct = {"power": power_menu, "touchpad": touchpad_menu}
+    if len(sys.argv) > 1 and sys.argv[1] in direct:
+        direct[sys.argv[1]]()
+        return 0
     items = {
         "Wi-Fi": lambda: launch("nm-connection-editor"),
         "Bluetooth": lambda: launch("blueman-manager"),

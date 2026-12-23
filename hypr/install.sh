@@ -8,6 +8,7 @@
 #   4. Validates the config with `Hyprland --verify-config` if Hyprland is installed.
 # Usage: ~/dotfiles/hypr/install.sh            (auto-detects host)
 #        HYPR_HOST=chimera ~/dotfiles/hypr/install.sh
+#        ~/dotfiles/hypr/install.sh --packages  (only prints the package names, for other scripts)
 set -euo pipefail
 
 DOTFILES_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -23,8 +24,13 @@ SHARED_PACKAGES=(
 case "$HOST" in
     3ntropy) HOST_PACKAGES=(squeekboard iio-sensor-proxy python) ;;   # tablet mode + rotation
     chimera) HOST_PACKAGES=(nvidia-prime) ;;                          # prime-run for NVIDIA offload
-    *)       HOST_PACKAGES=(); echo "note: no hosts/$HOST.lua — shared config only" ;;
+    *)       HOST_PACKAGES=(); echo "note: no hosts/$HOST.lua — shared config only" >&2 ;;
 esac
+
+if [ "${1:-}" = "--packages" ]; then
+    echo "${SHARED_PACKAGES[*]} ${HOST_PACKAGES[*]}"
+    exit 0
+fi
 
 echo "==> Host: $HOST"
 echo "==> Install packages (run this yourself; it needs your password):"
