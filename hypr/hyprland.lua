@@ -1,7 +1,8 @@
--- Shared Hyprland 0.57 (Lua) config for the owner's laptops, run alongside GNOME (pick the session
+-- Shared Hyprland 0.57 (Lua) config for the owner's machines, run alongside GNOME (pick the session
 -- at the GDM login screen). Machine-specific parts live in hosts/<host>.lua, chosen by hostname:
 --   3ntropy — ThinkPad T14s 2-in-1 Gen 1 (tablet mode, rotation, on-screen keyboard)
 --   chimera — ThinkPad P16v Gen 3 (Intel iGPU drives the session, NVIDIA for offload)
+--   archlinux — desktop tower (NVIDIA drives the session; hosts Khimaira, so it never sleeps)
 -- API reference: /usr/share/hypr/stubs/hl.meta.lua. Validate edits: `Hyprland --verify-config`.
 -- Test another host's file here: `HYPR_HOST=chimera Hyprland --verify-config`.
 
@@ -109,8 +110,9 @@ hl.on("hyprland.start", function()
     end
     hl.exec_cmd("nm-applet --indicator")
     hl.exec_cmd("blueman-applet")
-    -- Idle, lock and sleep timings: per-machine file from the settings menu, else the shipped default.
-    hl.exec_cmd("sh -c 'f=$HOME/.local/state/hypr/hypridle.conf; if [ -f \"$f\" ]; then exec hypridle -c \"$f\"; else exec hypridle; fi'")
+    -- Idle, lock and sleep timings: per-machine file from the settings menu, else the shipped default,
+    -- which suspends. A machine without a battery gets no default: the desktop runs services.
+    hl.exec_cmd("sh -c 'f=$HOME/.local/state/hypr/hypridle.conf; if [ -f \"$f\" ]; then exec hypridle -c \"$f\"; elif [ -d /sys/class/power_supply/BAT0 ]; then exec hypridle; fi'")
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
 end)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Set up the shared Hyprland session (alongside GNOME) on 3ntropy or chimera.
+# Set up the shared Hyprland session (alongside GNOME) on 3ntropy, chimera or archlinux.
 #   1. Prints the `sudo pacman` line for this host. It never runs sudo: the owner runs that line.
 #   2. Links hypr, mako, fuzzel and waybar into ~/.config (idempotent; existing real dirs are
 #      backed up to <dir>.bak once).
@@ -24,6 +24,7 @@ SHARED_PACKAGES=(
 case "$HOST" in
     3ntropy) HOST_PACKAGES=(squeekboard iio-sensor-proxy python) ;;   # tablet mode + rotation
     chimera) HOST_PACKAGES=(nvidia-prime) ;;                          # prime-run for NVIDIA offload
+    archlinux) HOST_PACKAGES=(libva-nvidia-driver egl-wayland) ;;     # desktop: NVIDIA drives the session
     *)       HOST_PACKAGES=(); echo "note: no hosts/$HOST.lua — shared config only" >&2 ;;
 esac
 

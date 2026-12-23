@@ -1,4 +1,4 @@
-# Shared Hyprland setup (alongside GNOME) — 3ntropy and chimera
+# Shared Hyprland setup (alongside GNOME) — 3ntropy, chimera and archlinux
 
 Pick **Hyprland** at the GDM login screen (gear icon). GNOME is untouched; log back in to it any time.
 The config is Lua (Hyprland 0.57). `hyprland.lua` is shared; `hosts/<host>.lua` is chosen by
@@ -8,6 +8,7 @@ hostname (leading `_` stripped):
 |---|---|---|
 | 3ntropy | ThinkPad T14s 2-in-1 Gen 1 | tablet mode, rotation, on-screen keyboard, pen/touch mapping, math-tutor fullscreen rule |
 | chimera | ThinkPad P16v Gen 3 | Intel iGPU drives the session (`AQ_DRM_DEVICES`, Intel card detected at load), NVIDIA left for `prime-run` |
+| archlinux | Desktop tower (Ryzen 5 9600X) | NVIDIA RTX 5070 drives the session; hosts Khimaira, so no sleep or lock timer until one is picked in Super+I |
 
 **Install:** `~/dotfiles/hypr/install.sh` prints the `sudo pacman` line for this host (run it
 yourself), links hypr/mako/fuzzel/waybar into `~/.config`, and validates. Idempotent.
