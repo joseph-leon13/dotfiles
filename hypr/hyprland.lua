@@ -45,15 +45,19 @@ end
 -- Colours of the current theme, written by scripts/khimaira-theme. Khimaira's own until then.
 local theme = loadTable(home .. "/.config/khimaira-theme/hyprland.lua")
 
--- Aether, where it is installed: one window that drops over any workspace.
-local aether = home .. "/dev/khimaira-aether/deploy/laptop/open-aether"
-local aetherFile = io.open(aether, "r")
-if aetherFile then aetherFile:close() else aether = nil end
--- Its desktop shell draws the bar, menu, notifications and level popups. Without it (or without
--- quickshell) waybar, fuzzel, mako and swayosd do.
-local quickshell = aether and io.open("/usr/bin/quickshell", "r")
-if quickshell then quickshell:close() end
-local shell = quickshell and home .. "/dev/khimaira-aether/deploy/laptop/open-shell" or nil
+local function exists(path)
+    local file = io.open(path, "r")
+    if file then file:close() end
+    return file ~= nil
+end
+
+-- Aether, where its voice service is installed: one window that drops over any workspace.
+local aetherRoot = home .. "/dev/khimaira-aether"
+local aether = exists(aetherRoot .. "/.local/venv/bin/python") and aetherRoot .. "/deploy/laptop/open-aether" or nil
+-- Its desktop shell draws the bar, menu, notifications and level popups, and needs only the checkout
+-- and quickshell. Without those waybar, fuzzel, mako and swayosd do.
+local shell = exists(aetherRoot .. "/deploy/laptop/open-shell") and exists("/usr/bin/quickshell")
+    and aetherRoot .. "/deploy/laptop/open-shell" or nil
 
 -- Shared values the host file can use or override.
 local ctx = {
@@ -146,7 +150,7 @@ hl.config({
         dim_inactive = true,
         dim_strength = 0.15,
         shadow = { enabled = true, range = 18, render_power = 3, color = 0x80000000, color_inactive = 0x40000000 },
-        blur = { enabled = true, size = 8, passes = 3, vibrancy = 0.17 },
+        blur = { enabled = pick(theme.blur, true), size = 8, passes = 3, vibrancy = 0.17 },
     },
 
     animations = { enabled = true },

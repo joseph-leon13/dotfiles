@@ -19,8 +19,9 @@ yourself), links hypr/mako/fuzzel/waybar into `~/.config`, and validates. Idempo
 **Session plumbing (both hosts):** systemd/D-Bus get the Wayland env (Khimaira and Aether user
 services), gnome-keyring secrets, xdg-desktop-portal-hyprland, hyprpolkitagent, mako. Dark theme:
 `color-scheme prefer-dark`, `Adwaita-dark`, Qt via the GTK platform theme.
-**Look:** three themes with the Argus and Aether colours: **Khimaira** (black, cyan), **Space grey**
-and **Light**. Click the theme icon in the top bar for the next one, or right-click it to choose.
+**Look:** five themes with the Argus and Aether colours: **Khimaira** (black, cyan), **Lavender**
+(see-through terminals, bar and Argus), **Umbra** (near-black with faint maroon and violet, also
+see-through), **Space grey** and **Light**. Click the theme icon in the top bar for the next one, or right-click it to choose.
 `scripts/khimaira-theme` changes window borders, wallpaper, waybar, fuzzel, mako, lock screen, app
 grid, volume popup, kitty, Zed, GTK apps and Aether together. Each laptop keeps its own choice in
 `~/.config/khimaira-theme`. GTK apps that are already open change when reopened.

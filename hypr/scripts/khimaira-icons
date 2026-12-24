@@ -12,6 +12,8 @@ ICONS = Path.home() / ".local/share/icons"
 # Icon theme: folder colour and the Papirus variant with readable tray icons.
 THEMES = {
     "Khimaira": ("cyan", "Papirus-Dark"),
+    "Khimaira-Lavender": ("violet", "Papirus-Dark"),
+    "Khimaira-Umbra": ("indigo", "Papirus-Dark"),
     "Khimaira-Space": ("blue", "Papirus-Dark"),
     "Khimaira-Light": ("cyan", "Papirus-Light"),
 }
