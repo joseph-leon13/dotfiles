@@ -17,9 +17,9 @@ HOST="${HYPR_HOST:-$(sed 's/^_*//' /etc/hostname)}"
 SHARED_PACKAGES=(
     hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk hyprpolkitagent hyprlock hypridle hyprpaper
     waybar fuzzel nwg-drawer mako swayosd network-manager-applet blueman pavucontrol nwg-look power-profiles-daemon
-    wl-clipboard cliphist grim slurp imagemagick xdg-user-dirs brightnessctl playerctl
+    wl-clipboard cliphist grim slurp imagemagick xdg-user-dirs wf-recorder satty tesseract tesseract-data-eng brightnessctl playerctl
     qt5-wayland qt6-wayland hyprland-qt-support
-    gnome-keyring libsecret seahorse kitty ttf-jetbrains-mono-nerd cantarell-fonts papirus-icon-theme
+    nautilus nautilus-python gnome-keyring libsecret seahorse kitty ttf-jetbrains-mono-nerd cantarell-fonts papirus-icon-theme
 )
 case "$HOST" in
     3ntropy) HOST_PACKAGES=(squeekboard iio-sensor-proxy python) ;;   # tablet mode + rotation
@@ -56,6 +56,9 @@ link() {
 
 echo "==> Linking configs"
 for dir in hypr mako fuzzel waybar; do link "$dir"; done
+# Files changes its colours with the theme while it is open (needs nautilus-python).
+mkdir -p "$HOME/.local/share/nautilus-python/extensions"
+ln -sfn "$DOTFILES_DIR/hypr/nautilus/khimaira_theme.py" "$HOME/.local/share/nautilus-python/extensions/khimaira_theme.py"
 chmod +x "$DOTFILES_DIR/hypr/scripts/"*
 "$DOTFILES_DIR/hypr/scripts/khimaira-icons" || true
 echo "==> Writing the theme files ($("$DOTFILES_DIR/hypr/scripts/khimaira-theme"))"

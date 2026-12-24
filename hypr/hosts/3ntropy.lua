@@ -18,9 +18,9 @@ return function(ctx)
         hl.exec_cmd(ctx.scripts .. "/hypr-tablet")
     end)
 
-    hl.bind(ctx.mod .. " + K", hl.dsp.exec_cmd(ctx.scripts .. "/osk-toggle"))
+    hl.bind(ctx.mod .. " + K", hl.dsp.exec_cmd(ctx.scripts .. "/osk-toggle"), { description = "System: On-screen keyboard" })
     -- Notebook Tutor: start the backend if needed, open or focus the app window.
-    hl.bind(ctx.mod .. " + SHIFT + T", hl.dsp.exec_cmd(ctx.home .. "/dev/math-tutor/ops/run-tutor.sh"))
+    hl.bind(ctx.mod .. " + SHIFT + T", hl.dsp.exec_cmd(ctx.home .. "/dev/math-tutor/ops/run-tutor.sh"), { description = "Apps: Notebook Tutor" })
 
     -- Notebook Tutor: the Chromium app window (chromium --app=http://127.0.0.1:5173) goes fullscreen.
     hl.window_rule({

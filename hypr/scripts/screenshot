@@ -2,49 +2,68 @@
 # Screenshots as in GNOME: saved to ~/Pictures/Screenshots, copied, and announced.
 #   screenshot area|screen|window       take one now (the desktop shell has its own picker for Print)
 #   screenshot grab <output>            for the picker: freeze a screen, print the folder and the windows
-#   screenshot save <folder> <plain|pointer> <x> <y> <w> <h> <screen width>
+#   screenshot save|draw|text <folder> <plain|pointer> <x> <y> <w> <h> <screen width>
+#                                       save that part, draw on it first, or copy the words in it
+#   screenshot record <output> <sound|silent> [<x> <y> <w> <h>]
+#                                       record until SIGTERM, to ~/Videos/Screencasts
 #   screenshot drop <folder>            throw a frozen screen away
 set -euo pipefail
 umask 077
 frozen="${XDG_RUNTIME_DIR:?}/khimaira-screenshot"
 
-announce() {
-    wl-copy --type image/png <"$1"
+announce() { # file, title, text
     local answer
-    answer=$(notify-send -a Screenshot -h "string:image-path:$1" -A default=Open \
-        "Screenshot captured" "You can paste the image from the clipboard.") || true
+    answer=$(notify-send -a Screenshot -h "string:image-path:$1" -A default=Open "$2" "$3") || true
     [ "$answer" != default ] || xdg-open "$1"
 }
-new_file() {
+copied() {
+    wl-copy --type image/png <"$1"
+    announce "$1" "Screenshot captured" "You can paste the image from the clipboard."
+}
+need() {
+    command -v "$1" >/dev/null && return
+    notify-send -a Screenshot "$1 is not installed" "Install it with: sudo pacman -S $2"
+    return 1
+}
+new_file() { # folder kind, its fallback, subfolder, name, extension
     local folder name file n=1
-    folder="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"
+    folder="$(xdg-user-dir "$1" 2>/dev/null || echo "$HOME/$2")/$3"
     mkdir -p "$folder"
-    name="$folder/Screenshot From $(date '+%Y-%m-%d %H-%M-%S')"
-    file="$name.png"
-    while [ -e "$file" ]; do file="$name-$((n++)).png"; done
+    name="$folder/$4 From $(date '+%Y-%m-%d %H-%M-%S')"
+    file="$name.$5"
+    while [ -e "$file" ]; do file="$name-$((n++)).$5"; done
     echo "$file"
 }
+new_picture() { new_file PICTURES Pictures Screenshots Screenshot png; }
 drop() {
-    case "$1" in "$frozen".*) rm -f -- "$1/plain.ppm" "$1/pointer.ppm" && rmdir -- "$1" ;; esac
+    case "$1" in "$frozen".*) rm -f -- "$1/plain.ppm" "$1/pointer.ppm" "$1/part.png" && rmdir -- "$1" ;; esac
+}
+# The chosen part of a frozen screen, in real pixels. The rest of the arguments go to magick.
+cut_out() { # folder, plain|pointer, x, y, w, h, screen width, ...
+    local source="$1/$2.ppm" pixels crop
+    pixels=$(head -c 40 "$source" | tr '\n' ' ' | cut -d' ' -f2)
+    crop=$(awk -v x="$3" -v y="$4" -v w="$5" -v h="$6" -v s="$7" -v p="$pixels" \
+        'BEGIN { k = p / s; printf "%dx%d+%d+%d", w * k + .5, h * k + .5, x * k + .5, y * k + .5 }')
+    magick "$source" -crop "$crop" +repage "${@:8}"
 }
 
 case "${1:-}" in
 area)
     place=$(slurp) || exit 0
-    file=$(new_file)
+    file=$(new_picture)
     grim -g "$place" "$file"
-    announce "$file"
+    copied "$file"
     ;;
 screen)
-    file=$(new_file)
+    file=$(new_picture)
     grim -o "$(hyprctl -j monitors | python3 -c 'import json,sys; print(next(m["name"] for m in json.load(sys.stdin) if m["focused"]))')" "$file"
-    announce "$file"
+    copied "$file"
     ;;
 window)
     place=$(hyprctl -j activewindow | python3 -c 'import json,sys; w=json.load(sys.stdin); print("%d,%d %dx%d" % (*w["at"], *w["size"]))') || exit 0
-    file=$(new_file)
+    file=$(new_picture)
     grim -g "$place" "$file"
-    announce "$file"
+    copied "$file"
     ;;
 grab)
     folder=$(mktemp -d "$frozen.XXXXXX")
@@ -60,19 +79,58 @@ grab)
     echo "{\"monitors\": $(hyprctl -j monitors), \"clients\": $(hyprctl -j clients)}"
     ;;
 save)
+    file=$(new_picture)
+    cut_out "${@:2}" -define png:compression-level=4 "$file"
+    drop "$2"
+    copied "$file"
+    ;;
+draw)
     folder=$2
-    source="$folder/$3.ppm"
-    pixels=$(head -c 40 "$source" | tr '\n' ' ' | cut -d' ' -f2)
-    crop=$(awk -v x="$4" -v y="$5" -v w="$6" -v h="$7" -v s="$8" -v p="$pixels" \
-        'BEGIN { k = p / s; printf "%dx%d+%d+%d", w * k + .5, h * k + .5, x * k + .5, y * k + .5 }')
-    file=$(new_file)
-    magick "$source" -crop "$crop" +repage -define png:compression-level=4 "$file"
-    drop "$folder"
-    announce "$file"
+    trap 'drop "$folder"' EXIT
+    need satty satty
+    cut_out "${@:2}" "$folder/part.png"
+    file=$(new_picture)
+    satty --filename "$folder/part.png" --output-filename "$file" --copy-command wl-copy --early-exit
+    # Closed without saving: nothing to announce.
+    [ -s "$file" ] || exit 0
+    copied "$file"
+    ;;
+text)
+    folder=$2
+    trap 'drop "$folder"' EXIT
+    need tesseract "tesseract tesseract-data-eng"
+    # Text on a screen is small for tesseract, so it gets an enlarged grey copy.
+    words=$(cut_out "${@:2}" -colorspace Gray -resize 200% png:- | tesseract - - 2>/dev/null | sed -e 's/[[:space:]]*$//' | cat -s)
+    if [ -n "${words//[[:space:]]/}" ]; then
+        printf '%s' "$words" | wl-copy
+        notify-send -a Screenshot "Text copied" "${words:0:200}"
+    else
+        notify-send -a Screenshot "No text found" "Try a closer selection."
+    fi
+    ;;
+record)
+    need wf-recorder wf-recorder
+    file=$(new_file VIDEOS Videos Screencasts Screencast mp4)
+    options=(-o "$2" -f "$file" -r 30 -c libx264 -p preset=superfast -p crf=23
+        -F "scale=trunc(iw/2)*2:trunc(ih/2)*2" -x yuv420p)
+    [ -z "${4:-}" ] || options+=(-g "$4,$5 ${6}x$7")
+    # What the speakers play, not the microphone.
+    [ "$3" != sound ] || options+=("--audio=$(pactl get-default-sink).monitor")
+    wf-recorder "${options[@]}" </dev/null >/dev/null 2>"$frozen-record.log" &
+    recorder=$!
+    trap 'kill -TERM "$recorder" 2>/dev/null || true' TERM INT HUP
+    # A signal ends `wait` early, so wait until it has finished writing the file.
+    while kill -0 "$recorder" 2>/dev/null; do wait "$recorder" || true; done
+    if [ -s "$file" ]; then
+        announce "$file" "Recording saved" "${file##*/}"
+    else
+        notify-send -a Screenshot "Nothing was recorded" "$(tail -n 2 "$frozen-record.log")"
+        exit 1
+    fi
     ;;
 drop) drop "$2" ;;
 *)
-    sed -n '2,6s/^# \{0,1\}//p' "$0" >&2
+    sed -n '2,9s/^# \{0,1\}//p' "$0" >&2
     exit 2
     ;;
 esac

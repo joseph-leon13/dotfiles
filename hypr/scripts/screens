@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Which displays are on (displays.lua): screens both|mirror|external|laptop, or `next` for the one after the current.
+set -euo pipefail
+file="${XDG_STATE_HOME:-$HOME/.local/state}/hypr/displays"
+now=$(cat "$file" 2>/dev/null || echo both)
+case "${1:-}" in
+both | mirror | external | laptop) mode=$1 ;;
+next)
+    case "$now" in both) mode=mirror ;; mirror) mode=external ;; external) mode=laptop ;; *) mode=both ;; esac
+    ;;
+*)
+    echo "$now"
+    exit 0
+    ;;
+esac
+answer=$(hyprctl eval "displays(\"$mode\")")
+[ "$answer" = ok ] || {
+    echo "$answer" >&2
+    exit 1
+}
+echo "$mode"

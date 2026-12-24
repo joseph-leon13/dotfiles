@@ -27,7 +27,7 @@ DOTFILES = Path(__file__).resolve().parents[2]
 SOURCES = DOTFILES / "theme"
 OUT = HOME / ".config/khimaira-theme"
 LABELS = {"khimaira": "Khimaira", "lavender": "Lavender", "umbra": "Umbra", "space": "Space grey", "light": "Light"}
-# Terminals and the bar show the wallpaper through their background. Not below 0.86 for Lavender or 0.8
+# Terminals, the bar and GTK windows show the wallpaper through their background. Not below 0.86 for Lavender or 0.8
 # for Umbra: over a white window, muted text would drop under 4.5:1.
 OPACITY = {"lavender": 0.86, "umbra": 0.9}
 # Umbra fills selected things with a soft gradient where the other themes use one colour.
@@ -116,9 +116,24 @@ return {{
     inactive   = "rgba({colours['1a2027']}ff)",
     background = 0x{colours['000000']},
     blur       = {'false' if theme in OPACITY else 'true'},
-    gtk        = "{'Adwaita' if theme == 'light' else 'Adwaita:dark'}",
 }}
 """
+
+
+def see_through(name, theme):
+    """GTK windows get the terminal's background. gtk-4.0.css explains the layers."""
+    if theme not in OPACITY:
+        return ""
+    red, green, blue = bytes.fromhex(MAPS[theme]["000000"])
+    glass = f"rgba({red}, {green}, {blue}, {OPACITY[theme]})"
+    if name == "gtk-4.0.css":
+        clear = "".join(f"  --khimaira-{part}: transparent;\n" for part in ("view", "bar", "sidebar", "middle"))
+        return f"\n:root {{\n  --khimaira-window: {glass};\n{clear}}}\n"
+    return (
+        f"\nwindow.background:not(.popup) {{ background-color: {glass}; }}\n"
+        "headerbar, .titlebar, menubar, toolbar, .sidebar, placessidebar, list, "
+        ".view:not(window):not(:selected), treeview.view:not(:selected), textview text { background-color: transparent; }\n"
+    )
 
 
 def render(theme):
@@ -128,6 +143,8 @@ def render(theme):
         text = zed_themes() if source.name == "zed.json" else recolour(source.read_text(), theme)
         if source.name == "kitty.conf":
             text += f"background_opacity {OPACITY.get(theme, 1.0)}\n"
+        elif source.name in ("gtk-3.0.css", "gtk-4.0.css"):
+            text += see_through(source.name, theme)
         elif source.name == "shell.json":
             shell = json.loads(text)
             flat = {"fill": [shell["ink"]] * 3, "row": [shell["hover"]] * 3}
@@ -206,7 +223,7 @@ def reload(theme):
         "eval",
         f"local t = dofile('{OUT}/hyprland.lua'); "
         "hl.config({ general = { col = { active_border = t.active, inactive_border = t.inactive } }, "
-        "misc = { background_color = t.background }, decoration = { blur = { enabled = t.blur } } }); hl.env('GTK_THEME', t.gtk)",
+        "misc = { background_color = t.background }, decoration = { blur = { enabled = t.blur } } })",
     )
     run("hyprctl", "hyprpaper", "wallpaper", f",{SOURCES}/wallpaper-{theme}.png,cover")
     run("pkill", "-USR2", "-x", "waybar")

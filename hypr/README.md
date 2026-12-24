@@ -20,11 +20,11 @@ yourself), links hypr/mako/fuzzel/waybar into `~/.config`, and validates. Idempo
 services), gnome-keyring secrets, xdg-desktop-portal-hyprland, hyprpolkitagent, mako. Dark theme:
 `color-scheme prefer-dark`, `Adwaita-dark`, Qt via the GTK platform theme.
 **Look:** five themes with the Argus and Aether colours: **Khimaira** (black, cyan), **Lavender**
-(see-through terminals, bar and Argus), **Umbra** (near-black with faint maroon and violet, also
+(see-through terminals, bar, Argus and GTK windows such as Files), **Umbra** (near-black with faint maroon and violet, also
 see-through), **Space grey** and **Light**. Click the theme icon in the top bar for the next one, or right-click it to choose.
 `scripts/khimaira-theme` changes window borders, wallpaper, waybar, fuzzel, mako, lock screen, app
 grid, volume popup, kitty, Zed, GTK apps and Aether together. Each laptop keeps its own choice in
-`~/.config/khimaira-theme`. GTK apps that are already open change when reopened.
+`~/.config/khimaira-theme`. Files changes while open (`nautilus/khimaira_theme.py`, needs `nautilus-python`); other GTK apps change when reopened.
 Edit colours in `theme/` (written in Khimaira colours; the script maps them to the other themes),
 then run `khimaira-theme refresh`. Folder icons need the `papirus-icon-theme` package, then
 `scripts/khimaira-icons`.
@@ -36,6 +36,7 @@ Full, illustrated reference: the "Hyprland field guide" artifact (local copy ~/D
 
 | Keys | Action |
 |---|---|
+| Super alone | Every workspace and its windows, and typing searches, as in GNOME (plain launcher without Aether) |
 | Super+Space / Super+A | Aether menu: apps, settings, requests (plain launcher without Aether) / touch-friendly app grid |
 | Super+Shift+Space | plain app launcher |
 | Super+D / Super+Shift+D · Super+U | talk to Aether / its whole window · watch Aether's own desktop |
@@ -56,7 +57,17 @@ Full, illustrated reference: the "Hyprland field guide" artifact (local copy ~/D
 | Super+K · Super+V | on-screen keyboard · clipboard history |
 | Print · Shift+Print · Alt+Print | screenshot: pick an area, screen or window · whole screen · current window (saved to ~/Pictures/Screenshots and copied) |
 | Super+L · Super+Shift+R · Super+Shift+E | lock · reload config · log out |
+| Ctrl+Alt+Shift+R | record the screen, again to stop (saved to ~/Videos/Screencasts) |
+| Super+/ | every key and what it does |
+| F7 · F10 · F11 · F12 | displays · play/pause · next track · talk to Aether |
 | 3-finger swipe (touchpad) | switch workspace |
+
+Super+/ reads the descriptions in hyprland.lua ("Group: words"), so a key added there shows up by itself.
+In the Print picker: V video, D draw on it, T copy the text in it, P pointer, Enter to take it.
+
+**Displays** (`displays.lua`, `scripts/screens both|mirror|external|laptop|next`): only on machines with a
+built-in display. The choice is kept in `~/.local/state/hypr/displays`. Unplugging the external display
+always brings the laptop's own back.
 
 ## Settings (Super+I, or tap Wi-Fi/volume/battery in the bar)
 

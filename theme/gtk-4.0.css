@@ -42,3 +42,32 @@
   --popover-bg-color: #11171d;
   --popover-fg-color: #c9ced3;
 }
+
+/* See-through windows. Only the window itself carries the see-through colour, and what lies on it is
+   clear: two half-clear layers would add up to a solid one. Menus, pop-ups, dialogs, cards and a sidebar
+   that slides over the content keep their own solid background. khimaira-theme changes these values for
+   themes with an opacity. The rules stay in every theme, so an open window can go back to solid. */
+:root {
+  --khimaira-window: var(--window-bg-color);
+  --khimaira-view: var(--view-bg-color);
+  --khimaira-bar: var(--headerbar-bg-color);
+  --khimaira-sidebar: var(--sidebar-bg-color);
+  --khimaira-middle: var(--secondary-sidebar-bg-color);
+}
+window.background { background-color: var(--khimaira-window); }
+.view:not(window):not(:selected):not(.card),
+iconview:not(:selected),
+textview > text,
+listview:not(.card),
+list:not(.boxed-list):not(.boxed-list-separate):not(.content):not(.card),
+notebook > stack:not(:only-child) { background-color: var(--khimaira-view); }
+headerbar,
+searchbar > revealer > box,
+actionbar > revealer > box,
+tabbar .box,
+toolbarview > .top-bar.raised,
+toolbarview > .bottom-bar.raised { background-color: var(--khimaira-bar); }
+.sidebar-pane { background-color: var(--khimaira-sidebar); }
+:not(.isolated) > .content-pane :not(.isolated) > .sidebar-pane,
+:not(.isolated) > .sidebar-pane :not(.isolated) > .content-pane { background-color: var(--khimaira-middle); }
+.navigation-sidebar { background-color: transparent; }

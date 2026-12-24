@@ -81,8 +81,8 @@ hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 hl.env("GDK_BACKEND", "wayland,x11")
--- Light or dark follows the theme. Qt follows GTK (libqgtk3 platform theme).
-hl.env("GTK_THEME", pick(theme.gtk, "Adwaita:dark"))
+-- Light or dark comes from the theme through gsettings. Do not set GTK_THEME: newer GTK apps such as
+-- Files then ignore the theme's colours. Qt follows GTK (libqgtk3 platform theme).
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("QT_QPA_PLATFORMTHEME", "gtk3")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
@@ -238,67 +238,86 @@ end
 local mod  = ctx.mod
 local term = ctx.terminal
 
+-- Every key says what it does as "Group: words". Super+/ shows them all, and keys with the same words
+-- share a line. Keys without words (duplicates and the volume keys) are left out of that list.
+local function key(keys, words, action, options)
+    options = options or {}
+    options.description = words
+    return hl.bind(keys, action, options)
+end
+-- An action of Aether's desktop shell, or a program where that shell is not installed.
+local function inShell(name, plain)
+    return shell and hl.dsp.global("aether:" .. name) or hl.dsp.exec_cmd(plain)
+end
+
 -- Apps
-hl.bind(mod .. " + Return",     hl.dsp.exec_cmd(term))
-hl.bind(mod .. " + SHIFT + C",  hl.dsp.exec_cmd(term .. " --title Claude --directory " .. home .. " claude"))
-hl.bind(mod .. " + SHIFT + X",  hl.dsp.exec_cmd(term .. " --title Codex --directory " .. home .. " codex"))
+key(mod .. " + Return",     "Apps: Terminal", hl.dsp.exec_cmd(term))
+key(mod .. " + SHIFT + C",  "Apps: Claude in a terminal", hl.dsp.exec_cmd(term .. " --title Claude --directory " .. home .. " claude"))
+key(mod .. " + SHIFT + X",  "Apps: Codex in a terminal", hl.dsp.exec_cmd(term .. " --title Codex --directory " .. home .. " codex"))
 -- One menu for apps, settings and requests. Without Aether's shell it is the plain launcher.
-hl.bind(mod .. " + Space",      shell and hl.dsp.global("aether:menu") or hl.dsp.exec_cmd(ctx.launcher))
-hl.bind(mod .. " + SHIFT + Space", hl.dsp.exec_cmd(ctx.launcher))
-hl.bind(mod .. " + A",          hl.dsp.exec_cmd(ctx.appGrid))
-hl.bind(mod .. " + E",          hl.dsp.exec_cmd(ctx.fileManager))
+key(mod .. " + Space",      "Apps: Search apps and settings, or ask Aether", inShell("menu", ctx.launcher))
+-- Super pressed and let go on its own, as in GNOME: every workspace, and typing searches. Used with
+-- another key or the mouse, Super does not open it.
+for _, side in ipairs({ "L", "R" }) do
+    key(mod .. " + SUPER_" .. side, "Apps: See every workspace, or type to search", inShell("overview", ctx.launcher), { release = true })
+end
+key(mod .. " + SHIFT + Space", "Apps: Plain app search", hl.dsp.exec_cmd(ctx.launcher))
+key(mod .. " + A",          "Apps: All apps as icons", hl.dsp.exec_cmd(ctx.appGrid))
+key(mod .. " + E",          "Apps: Files", hl.dsp.exec_cmd(ctx.fileManager))
 -- Default browser from xdg-settings (Firefox on 3ntropy), so each host opens its own default.
-hl.bind(mod .. " + B",          hl.dsp.exec_cmd("sh -c 'gtk-launch \"$(xdg-settings get default-web-browser)\"'"))
-hl.bind(mod .. " + V",          hl.dsp.exec_cmd("cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"))
-hl.bind(mod .. " + I",          hl.dsp.exec_cmd(ctx.scripts .. "/hypr-settings"))   -- settings menu
-hl.bind(mod .. " + L",          hl.dsp.exec_cmd("hyprlock"))
+key(mod .. " + B",          "Apps: Web browser", hl.dsp.exec_cmd("sh -c 'gtk-launch \"$(xdg-settings get default-web-browser)\"'"))
+key(mod .. " + V",          "Apps: Clipboard history", hl.dsp.exec_cmd("cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"))
+key(mod .. " + I",          "System: Settings", hl.dsp.exec_cmd(ctx.scripts .. "/hypr-settings"))
+key(mod .. " + L",          "System: Lock", hl.dsp.exec_cmd("hyprlock"))
+if shell then
+    key(mod .. " + slash",  "System: This list", hl.dsp.global("aether:shortcuts"))
+end
 
 -- Windows
-hl.bind(mod .. " + Q",          hl.dsp.window.close())
-hl.bind(mod .. " + F",          hl.dsp.window.fullscreen())
-hl.bind(mod .. " + T",          hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mod .. " + P",          hl.dsp.window.pseudo())
-hl.bind(mod .. " + J",          hl.dsp.layout("togglesplit"))
-hl.bind(mod .. " + left",       hl.dsp.focus({ direction = "left" }))
-hl.bind(mod .. " + right",      hl.dsp.focus({ direction = "right" }))
-hl.bind(mod .. " + up",         hl.dsp.focus({ direction = "up" }))
-hl.bind(mod .. " + down",       hl.dsp.focus({ direction = "down" }))
--- Move (swap) the focused window, and resize it from the keyboard (hold to repeat).
-for _, dir in ipairs({ "left", "right", "up", "down" }) do
-    hl.bind(mod .. " + SHIFT + " .. dir, hl.dsp.window.move({ direction = dir }))
-end
+key(mod .. " + Q",          "Windows: Close", hl.dsp.window.close())
+key(mod .. " + F",          "Windows: Full screen", hl.dsp.window.fullscreen())
+key(mod .. " + T",          "Windows: Float or tile", hl.dsp.window.float({ action = "toggle" }))
+key(mod .. " + P",          "Windows: Own size inside its tile", hl.dsp.window.pseudo())
+key(mod .. " + J",          "Windows: Side by side or stacked", hl.dsp.layout("togglesplit"))
 local resizeStep = { left = { -40, 0 }, right = { 40, 0 }, up = { 0, -40 }, down = { 0, 40 } }
-for dir, delta in pairs(resizeStep) do
-    hl.bind(mod .. " + CTRL + " .. dir,
-        hl.dsp.window.resize({ x = delta[1], y = delta[2], relative = true }), { repeating = true })
+for _, dir in ipairs({ "left", "right", "up", "down" }) do
+    key(mod .. " + " .. dir,          "Windows: Select the one beside", hl.dsp.focus({ direction = dir }))
+    key(mod .. " + SHIFT + " .. dir,  "Windows: Move", hl.dsp.window.move({ direction = dir }))
+    key(mod .. " + CTRL + " .. dir,   "Windows: Resize",
+        hl.dsp.window.resize({ x = resizeStep[dir][1], y = resizeStep[dir][2], relative = true }), { repeating = true })
 end
-hl.bind(mod .. " + C",          hl.dsp.window.center({}))      -- centre a floating window
-hl.bind(mod .. " + SHIFT + P",  hl.dsp.window.pin({}))         -- floating window on every workspace
+key(mod .. " + C",          "Windows: Centre a floating window", hl.dsp.window.center({}))
+key(mod .. " + SHIFT + P",  "Windows: Keep a floating window on every workspace", hl.dsp.window.pin({}))
 -- Alt+Tab cycles windows on this workspace and raises the one it lands on.
-hl.bind("ALT + Tab", function()
+key("ALT + Tab",            "Windows: Next", function()
     hl.dispatch(hl.dsp.window.cycle_next({}))
     hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top" }))
 end)
-hl.bind("ALT + SHIFT + Tab", function()
+key("ALT + SHIFT + Tab",    "Windows: Previous", function()
     hl.dispatch(hl.dsp.window.cycle_next({ next = false }))
     hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top" }))
 end)
 -- Groups: stack windows as tabs in one tile.
-hl.bind(mod .. " + G",            hl.dsp.group.toggle({}))
-hl.bind(mod .. " + bracketright", hl.dsp.group.next({}))
-hl.bind(mod .. " + bracketleft",  hl.dsp.group.prev({}))
-hl.bind(mod .. " + mouse:272",  hl.dsp.window.drag(),   { mouse = true })
-hl.bind(mod .. " + mouse:273",  hl.dsp.window.resize(), { mouse = true })
+key(mod .. " + G",            "Windows: Stack as tabs, or undo", hl.dsp.group.toggle({}))
+key(mod .. " + bracketright", "Windows: Next tab", hl.dsp.group.next({}))
+key(mod .. " + bracketleft",  "Windows: Previous tab", hl.dsp.group.prev({}))
+key(mod .. " + mouse:272",    "Windows: Move with the mouse", hl.dsp.window.drag(),   { mouse = true })
+key(mod .. " + mouse:273",    "Windows: Resize with the mouse", hl.dsp.window.resize(), { mouse = true })
 
 -- Session
-hl.bind(mod .. " + SHIFT + R",  hl.dsp.exec_cmd("hyprctl reload"))
-hl.bind(mod .. " + SHIFT + E",  hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
+key(mod .. " + SHIFT + R",  "System: Reload Hyprland", hl.dsp.exec_cmd("hyprctl reload"))
+key(mod .. " + SHIFT + E",  "System: Log out", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 
+-- As in GNOME: the workspace beside this one, also an empty one. With Shift the window comes along.
+for _, side in ipairs({ { "left", "r-1" }, { "right", "r+1" } }) do
+    key("CTRL + ALT + " .. side[1],         "Workspaces: Left or right", hl.dsp.focus({ workspace = side[2] }))
+    key("CTRL + ALT + SHIFT + " .. side[1], "Workspaces: Take the window left or right", hl.dsp.window.move({ workspace = side[2] }))
+end
 -- Workspaces 1–10
 for i = 1, 10 do
-    local key = i % 10
-    hl.bind(mod .. " + " .. key,         hl.dsp.focus({ workspace = i }))
-    hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
+    local digit = i % 10
+    key(mod .. " + " .. digit,         "Workspaces: Go to 1–10", hl.dsp.focus({ workspace = i }))
+    key(mod .. " + SHIFT + " .. digit, "Workspaces: Send the window to 1–10", hl.dsp.window.move({ workspace = i }))
 end
 -- Aether waits hidden from login. Its desktop shell (apps/shell there) shows the overlay and the menu.
 -- Hiding either one ends listening. A task it is working on carries on.
@@ -317,35 +336,33 @@ if aether then
         no_initial_focus = true,
         render_unfocused = true,
     })
-    hl.bind(mod .. " + U",         hl.dsp.workspace.toggle_special("aether-desktop"))
-    hl.bind(mod .. " + D",         shell and hl.dsp.global("aether:talk") or hl.dsp.exec_cmd(aether .. " --toggle"))   -- talk over any app
-    hl.bind(mod .. " + SHIFT + D", hl.dsp.exec_cmd(aether .. " --toggle"))   -- the whole window
+    key(mod .. " + D",         "Aether: Talk", inShell("talk", aether .. " --toggle"))   -- over any app
+    key(mod .. " + SHIFT + D", "Aether: Open its window", hl.dsp.exec_cmd(aether .. " --toggle"))
+    key(mod .. " + U",         "Aether: See its own desktop", hl.dsp.workspace.toggle_special("aether-desktop"))
     hl.on("hyprland.start", function() hl.exec_cmd(aether .. " --hidden") end)
 end
 -- Gesture and Super+S share one scratchpad. Opening it empty starts a terminal there, so it is
 -- never just a dimmed screen.
 hl.workspace_rule({ workspace = "special:scratch", on_created_empty = term })
-hl.bind(mod .. " + S",          hl.dsp.workspace.toggle_special("scratch"))
-hl.bind(mod .. " + SHIFT + S",  hl.dsp.window.move({ workspace = "special:scratch" }))
-hl.bind(mod .. " + Tab",         hl.dsp.focus({ workspace = "e+1" }))   -- next used workspace
-hl.bind(mod .. " + SHIFT + Tab", hl.dsp.focus({ workspace = "e-1" }))   -- previous used workspace
--- As in GNOME: the workspace beside this one, also an empty one. With Shift the window comes along.
-for dir, beside in pairs({ left = "r-1", right = "r+1" }) do
-    hl.bind("CTRL + ALT + " .. dir,         hl.dsp.focus({ workspace = beside }))
-    hl.bind("CTRL + ALT + SHIFT + " .. dir, hl.dsp.window.move({ workspace = beside }))
-end
+key(mod .. " + S",          "Workspaces: Scratchpad over anything", hl.dsp.workspace.toggle_special("scratch"))
+key(mod .. " + SHIFT + S",  "Workspaces: Put the window in the scratchpad", hl.dsp.window.move({ workspace = "special:scratch" }))
+key(mod .. " + Tab",         "Workspaces: Next in use", hl.dsp.focus({ workspace = "e+1" }))
+key(mod .. " + SHIFT + Tab", "Workspaces: Previous in use", hl.dsp.focus({ workspace = "e-1" }))
 hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
 hl.bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 
 -- Screenshots, as in GNOME: Print picks an area, the screen or a window; with Shift the screen,
 -- with Alt the current window. Newer ThinkPads send their own code for the key.
-local function capture(name, plain)
-    return shell and hl.dsp.global("aether:" .. name) or hl.dsp.exec_cmd(ctx.scripts .. "/screenshot " .. plain)
+for i, print in ipairs({ "Print", "XF86SelectiveScreenshot" }) do
+    local function shot(keys, words, name, plain)
+        key(keys .. print, i == 1 and words or nil, inShell(name, ctx.scripts .. "/screenshot " .. plain))
+    end
+    shot("",         "Screenshots: Pick an area, screen or window; also record, draw, copy text", "capture", "area")
+    shot("SHIFT + ", "Screenshots: Whole screen", "capture-screen", "screen")
+    shot("ALT + ",   "Screenshots: Current window", "capture-window", "window")
 end
-for _, key in ipairs({ "Print", "XF86SelectiveScreenshot" }) do
-    hl.bind(key,             capture("capture", "area"))
-    hl.bind("SHIFT + " .. key, capture("capture-screen", "screen"))
-    hl.bind("ALT + " .. key,   capture("capture-window", "window"))
+if shell then
+    key("CTRL + ALT + SHIFT + R", "Screenshots: Record the screen, or stop", hl.dsp.global("aether:record"))
 end
 
 -- Laptop keys, with on-screen indicators
@@ -363,6 +380,17 @@ hl.bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       { locked = tr
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
+-- The ThinkPad keys without a use of their own here: displays, notifications, two phone keys and the star.
+key("XF86Display",     "Function keys: Displays", inShell("screens", ctx.scripts .. "/screens next"))
+key("XF86PickupPhone", "Function keys: Play or pause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+hl.bind("XF86LinkPhone", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })   -- newer ThinkPads
+key("XF86HangupPhone", "Function keys: Next track", hl.dsp.exec_cmd("playerctl next"), { locked = true })
+if shell then
+    key("XF86NotificationCenter", "Function keys: Notifications", hl.dsp.global("aether:notices"))
+end
+if aether then
+    key("XF86Favorites", "Function keys: Talk to Aether", inShell("talk", aether .. " --toggle"))
+end
 
 --------------------------------
 ---- WINDOWS AND WORKSPACES ----
@@ -399,6 +427,14 @@ if probe then
     dofile(hostFile)(ctx)
 else
     hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+end
+
+-- A laptop's own and external displays: displays.lua. A machine without a built-in display skips it.
+for n = 0, 9 do
+    if exists("/sys/class/drm/card" .. n .. "-eDP-1/status") then
+        dofile(hyprDir .. "/displays.lua")(home)
+        break
+    end
 end
 
 -- Touchpad pointer speed from the settings menu (per device, so the TrackPoint keeps its own).
