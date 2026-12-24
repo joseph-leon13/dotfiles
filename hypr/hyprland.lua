@@ -191,6 +191,9 @@ hl.config({
         kb_options = "terminate:ctrl_alt_bksp",
         follow_mouse = 2,   -- click to select (like GNOME); hover no longer moves focus, scroll still does
         sensitivity = 0,
+        -- Dictation types through a virtual keyboard. Shared states would turn its text into shortcuts
+        -- while Super is still held.
+        virtualkeyboard = { share_states = 0 },
         touchpad = {
             natural_scroll = pick(user.touchpad.natural_scroll, false),
             tap_to_click   = pick(user.touchpad.tap_to_click, true),
@@ -270,6 +273,7 @@ key(mod .. " + V",          "Apps: Clipboard history", hl.dsp.exec_cmd("cliphist
 key(mod .. " + I",          "System: Settings", hl.dsp.exec_cmd(ctx.scripts .. "/hypr-settings"))
 key(mod .. " + L",          "System: Lock", hl.dsp.exec_cmd("hyprlock"))
 if shell then
+    key(mod .. " + M",      "Aether: Dictate into the current app, or stop", hl.dsp.global("aether:dictate"))
     key(mod .. " + slash",  "System: This list", hl.dsp.global("aether:shortcuts"))
 end
 

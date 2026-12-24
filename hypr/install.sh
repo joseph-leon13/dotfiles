@@ -17,7 +17,7 @@ HOST="${HYPR_HOST:-$(sed 's/^_*//' /etc/hostname)}"
 SHARED_PACKAGES=(
     hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk hyprpolkitagent hyprlock hypridle hyprpaper
     waybar fuzzel nwg-drawer mako swayosd network-manager-applet blueman pavucontrol nwg-look power-profiles-daemon
-    wl-clipboard cliphist grim slurp imagemagick xdg-user-dirs wf-recorder satty tesseract tesseract-data-eng brightnessctl playerctl
+    wl-clipboard wtype cliphist grim slurp imagemagick xdg-user-dirs wf-recorder satty tesseract tesseract-data-eng brightnessctl playerctl
     qt5-wayland qt6-wayland hyprland-qt-support
     nautilus nautilus-python zenity libnotify gnome-keyring libsecret seahorse kitty ttf-jetbrains-mono-nerd cantarell-fonts papirus-icon-theme
 )
