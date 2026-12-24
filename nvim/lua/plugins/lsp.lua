@@ -4,9 +4,10 @@ return {
     opts = {
       servers = {
         -- Python / FastAPI Optimization
-        pyright = {
+        -- basedpyright reads `basedpyright.analysis`; `python.analysis` would be ignored.
+        basedpyright = {
           settings = {
-            python = {
+            basedpyright = {
               analysis = {
                 autoSearchPaths = true,
                 useLibraryCodeForTypes = true,

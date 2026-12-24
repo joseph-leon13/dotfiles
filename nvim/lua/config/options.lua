@@ -7,3 +7,8 @@ vim.opt.updatetime = 1000
 
 -- Ensure terminal focus events are enabled (needed for FocusGained to fire)
 vim.opt.termsync = true
+
+-- Python LSP for LazyVim's lang.python extra. basedpyright (a Pyright fork) ships
+-- docstrings for compiled builtins, so hover (K) on e.g. str.strip shows docs, not
+-- just the signature. It reads [tool.pyright] in pyproject.toml like Pyright does.
+vim.g.lazyvim_python_lsp = "basedpyright"
