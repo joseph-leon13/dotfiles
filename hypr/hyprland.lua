@@ -332,9 +332,16 @@ hl.bind(mod .. " + SHIFT + Tab", hl.dsp.focus({ workspace = "e-1" }))   -- previ
 hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
 hl.bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 
--- Screenshots: region to clipboard / full screen to ~/Pictures
-hl.bind("Print",                hl.dsp.exec_cmd("grim -g \"$(slurp)\" - | wl-copy"))
-hl.bind("SHIFT + Print",        hl.dsp.exec_cmd("grim " .. home .. "/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png"))
+-- Screenshots, as in GNOME: Print picks an area, the screen or a window; with Shift the screen,
+-- with Alt the current window. Newer ThinkPads send their own code for the key.
+local function capture(name, plain)
+    return shell and hl.dsp.global("aether:" .. name) or hl.dsp.exec_cmd(ctx.scripts .. "/screenshot " .. plain)
+end
+for _, key in ipairs({ "Print", "XF86SelectiveScreenshot" }) do
+    hl.bind(key,             capture("capture", "area"))
+    hl.bind("SHIFT + " .. key, capture("capture-screen", "screen"))
+    hl.bind("ALT + " .. key,   capture("capture-window", "window"))
+end
 
 -- Laptop keys, with on-screen indicators
 local locked = { locked = true, repeating = true }

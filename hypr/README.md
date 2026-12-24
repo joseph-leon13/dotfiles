@@ -53,7 +53,7 @@ Full, illustrated reference: the "Hyprland field guide" artifact (local copy ~/D
 | Super+G · Super+] / Super+[ | tab group toggle · next / previous tab |
 | Super+I | settings menu: Wi-Fi, Bluetooth, sound, power profile, battery, touchpad, appearance |
 | Super+K · Super+V | on-screen keyboard · clipboard history |
-| Print / Shift+Print | region → clipboard / full screen → ~/Pictures |
+| Print · Shift+Print · Alt+Print | screenshot: pick an area, screen or window · whole screen · current window (saved to ~/Pictures/Screenshots and copied) |
 | Super+L · Super+Shift+R · Super+Shift+E | lock · reload config · log out |
 | 3-finger swipe (touchpad) | switch workspace |
 

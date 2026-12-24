@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Screenshots as in GNOME: saved to ~/Pictures/Screenshots, copied, and announced.
+#   screenshot area|screen|window       take one now (the desktop shell has its own picker for Print)
+#   screenshot grab <output>            for the picker: freeze a screen, print the folder and the windows
+#   screenshot save <folder> <plain|pointer> <x> <y> <w> <h> <screen width>
+#   screenshot drop <folder>            throw a frozen screen away
+set -euo pipefail
+umask 077
+frozen="${XDG_RUNTIME_DIR:?}/khimaira-screenshot"
+
+announce() {
+    wl-copy --type image/png <"$1"
+    local answer
+    answer=$(notify-send -a Screenshot -h "string:image-path:$1" -A default=Open \
+        "Screenshot captured" "You can paste the image from the clipboard.") || true
+    [ "$answer" != default ] || xdg-open "$1"
+}
+new_file() {
+    local folder name file n=1
+    folder="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"
+    mkdir -p "$folder"
+    name="$folder/Screenshot From $(date '+%Y-%m-%d %H-%M-%S')"
+    file="$name.png"
+    while [ -e "$file" ]; do file="$name-$((n++)).png"; done
+    echo "$file"
+}
+drop() {
+    case "$1" in "$frozen".*) rm -f -- "$1/plain.ppm" "$1/pointer.ppm" && rmdir -- "$1" ;; esac
+}
+
+case "${1:-}" in
+area)
+    place=$(slurp) || exit 0
+    file=$(new_file)
+    grim -g "$place" "$file"
+    announce "$file"
+    ;;
+screen)
+    file=$(new_file)
+    grim -o "$(hyprctl -j monitors | python3 -c 'import json,sys; print(next(m["name"] for m in json.load(sys.stdin) if m["focused"]))')" "$file"
+    announce "$file"
+    ;;
+window)
+    place=$(hyprctl -j activewindow | python3 -c 'import json,sys; w=json.load(sys.stdin); print("%d,%d %dx%d" % (*w["at"], *w["size"]))') || exit 0
+    file=$(new_file)
+    grim -g "$place" "$file"
+    announce "$file"
+    ;;
+grab)
+    folder=$(mktemp -d "$frozen.XXXXXX")
+    grim -t ppm -o "$2" "$folder/plain.ppm" &
+    plain=$!
+    grim -c -t ppm -o "$2" "$folder/pointer.ppm" &
+    pointer=$!
+    if ! wait "$plain" || ! wait "$pointer"; then
+        drop "$folder"
+        exit 1
+    fi
+    echo "$folder"
+    echo "{\"monitors\": $(hyprctl -j monitors), \"clients\": $(hyprctl -j clients)}"
+    ;;
+save)
+    folder=$2
+    source="$folder/$3.ppm"
+    pixels=$(head -c 40 "$source" | tr '\n' ' ' | cut -d' ' -f2)
+    crop=$(awk -v x="$4" -v y="$5" -v w="$6" -v h="$7" -v s="$8" -v p="$pixels" \
+        'BEGIN { k = p / s; printf "%dx%d+%d+%d", w * k + .5, h * k + .5, x * k + .5, y * k + .5 }')
+    file=$(new_file)
+    magick "$source" -crop "$crop" +repage -define png:compression-level=4 "$file"
+    drop "$folder"
+    announce "$file"
+    ;;
+drop) drop "$2" ;;
+*)
+    sed -n '2,6s/^# \{0,1\}//p' "$0" >&2
+    exit 2
+    ;;
+esac
