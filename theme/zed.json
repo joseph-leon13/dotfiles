@@ -28,14 +28,14 @@
         "ghost_element.selected": "#1a2027",
         "ghost_element.disabled": "#0b0f14",
         "text": "#c9ced3",
-        "text.muted": "#8a9199",
+        "text.muted": "#9ea6af",
         "text.placeholder": "#6b737c",
         "text.disabled": "#4a525b",
         "text.accent": "#22e3ee",
         "icon": "#c9ced3",
-        "icon.muted": "#8a9199",
+        "icon.muted": "#9ea6af",
         "icon.disabled": "#4a525b",
-        "icon.placeholder": "#8a9199",
+        "icon.placeholder": "#9ea6af",
         "icon.accent": "#22e3ee",
         "title_bar.background": "#000000",
         "title_bar.inactive_background": "#000000",
@@ -72,7 +72,7 @@
         "terminal.background": "#000000",
         "terminal.foreground": "#c9ced3",
         "terminal.bright_foreground": "#f2f4f5",
-        "terminal.dim_foreground": "#8a9199",
+        "terminal.dim_foreground": "#9ea6af",
         "link_text.hover": "#22e3ee",
         "terminal.ansi.black": "#0b0f14",
         "terminal.ansi.bright_black": "#5f6873",
@@ -110,9 +110,9 @@
         "success": "#7fd8a4",
         "success.background": "#7fd8a41a",
         "success.border": "#7fd8a44d",
-        "hint": "#8a9199",
-        "hint.background": "#8a91991a",
-        "hint.border": "#8a91994d",
+        "hint": "#9ea6af",
+        "hint.background": "#9ea6af1a",
+        "hint.border": "#9ea6af4d",
         "conflict": "#e5c07b",
         "conflict.background": "#e5c07b1a",
         "conflict.border": "#e5c07b4d",
@@ -134,12 +134,12 @@
         "ignored": "#4a525b",
         "ignored.background": "#4a525b1a",
         "ignored.border": "#4a525b4d",
-        "predictive": "#8a9199",
-        "predictive.background": "#8a91991a",
-        "predictive.border": "#8a91994d",
-        "unreachable": "#8a9199",
-        "unreachable.background": "#8a91991a",
-        "unreachable.border": "#8a91994d",
+        "predictive": "#9ea6af",
+        "predictive.background": "#9ea6af1a",
+        "predictive.border": "#9ea6af4d",
+        "unreachable": "#9ea6af",
+        "unreachable.background": "#9ea6af1a",
+        "unreachable.border": "#9ea6af4d",
         "players": [
           {
             "cursor": "#22e3ee",
@@ -174,12 +174,12 @@
         ],
         "syntax": {
           "comment": {
-            "color": "#8a9199",
+            "color": "#9ea6af",
             "font_style": "italic",
             "font_weight": null
           },
           "comment.doc": {
-            "color": "#8a9199",
+            "color": "#9ea6af",
             "font_style": "italic",
             "font_weight": null
           },
@@ -324,22 +324,22 @@
             "font_weight": null
           },
           "punctuation": {
-            "color": "#8a9199",
+            "color": "#9ea6af",
             "font_style": null,
             "font_weight": null
           },
           "punctuation.bracket": {
-            "color": "#8a9199",
+            "color": "#9ea6af",
             "font_style": null,
             "font_weight": null
           },
           "punctuation.delimiter": {
-            "color": "#8a9199",
+            "color": "#9ea6af",
             "font_style": null,
             "font_weight": null
           },
           "punctuation.list_marker": {
-            "color": "#8a9199",
+            "color": "#9ea6af",
             "font_style": null,
             "font_weight": null
           },
@@ -364,7 +364,7 @@
             "font_weight": 700
           },
           "hint": {
-            "color": "#8a9199",
+            "color": "#9ea6af",
             "font_style": null,
             "font_weight": null
           },

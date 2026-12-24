@@ -1,0 +1,23 @@
+-- Neovim colours. nvim/colors/khimaira.lua reads the copy that khimaira-theme writes.
+return {
+  bg = "#000000",
+  surface = "#0b0f14",
+  hover = "#11171d",
+  pressed = "#252d36",
+  hairline = "#4a525b",
+  dim = "#5f6873",
+  placeholder = "#6b737c",
+  muted = "#9ea6af",
+  text = "#c9ced3",
+  ink = "#f2f4f5",
+  signal = "#22e3ee",
+  red = "#f0716f",
+  bright_red = "#ff8f8a",
+  green = "#7fd8a4",
+  yellow = "#e5c07b",
+  blue = "#5da9f0",
+  bright_blue = "#8bc4fa",
+  magenta = "#b79cf2",
+  bright_magenta = "#d0bcfa",
+  cyan = "#7df0f6",
+}

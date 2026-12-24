@@ -8,9 +8,6 @@ return {
         component_separators = "|",
         section_separators = "",
       },
-      sections = {
-        lualine_a = { { "mode", color = { bg = "#74ADE8", fg = "#282C33", gui = "bold" } } },
-      },
     },
   },
 }
