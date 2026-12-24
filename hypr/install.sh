@@ -19,7 +19,7 @@ SHARED_PACKAGES=(
     waybar fuzzel nwg-drawer mako swayosd network-manager-applet blueman pavucontrol nwg-look power-profiles-daemon
     wl-clipboard cliphist grim slurp imagemagick xdg-user-dirs wf-recorder satty tesseract tesseract-data-eng brightnessctl playerctl
     qt5-wayland qt6-wayland hyprland-qt-support
-    nautilus nautilus-python gnome-keyring libsecret seahorse kitty ttf-jetbrains-mono-nerd cantarell-fonts papirus-icon-theme
+    nautilus nautilus-python zenity libnotify gnome-keyring libsecret seahorse kitty ttf-jetbrains-mono-nerd cantarell-fonts papirus-icon-theme
 )
 case "$HOST" in
     3ntropy) HOST_PACKAGES=(squeekboard iio-sensor-proxy python) ;;   # tablet mode + rotation
@@ -56,9 +56,12 @@ link() {
 
 echo "==> Linking configs"
 for dir in hypr mako fuzzel waybar; do link "$dir"; done
-# Files changes its colours with the theme while it is open (needs nautilus-python).
+# Files changes its colours with the theme while it is open, and sends files to your other computers
+# (needs nautilus-python).
 mkdir -p "$HOME/.local/share/nautilus-python/extensions"
-ln -sfn "$DOTFILES_DIR/hypr/nautilus/khimaira_theme.py" "$HOME/.local/share/nautilus-python/extensions/khimaira_theme.py"
+for extension in khimaira_theme tailscale_send; do
+    ln -sfn "$DOTFILES_DIR/hypr/nautilus/$extension.py" "$HOME/.local/share/nautilus-python/extensions/$extension.py"
+done
 chmod +x "$DOTFILES_DIR/hypr/scripts/"*
 "$DOTFILES_DIR/hypr/scripts/khimaira-icons" || true
 echo "==> Writing the theme files ($("$DOTFILES_DIR/hypr/scripts/khimaira-theme"))"
