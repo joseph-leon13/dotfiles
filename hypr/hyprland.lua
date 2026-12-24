@@ -329,6 +329,11 @@ hl.bind(mod .. " + S",          hl.dsp.workspace.toggle_special("scratch"))
 hl.bind(mod .. " + SHIFT + S",  hl.dsp.window.move({ workspace = "special:scratch" }))
 hl.bind(mod .. " + Tab",         hl.dsp.focus({ workspace = "e+1" }))   -- next used workspace
 hl.bind(mod .. " + SHIFT + Tab", hl.dsp.focus({ workspace = "e-1" }))   -- previous used workspace
+-- As in GNOME: the workspace beside this one, also an empty one. With Shift the window comes along.
+for dir, beside in pairs({ left = "r-1", right = "r+1" }) do
+    hl.bind("CTRL + ALT + " .. dir,         hl.dsp.focus({ workspace = beside }))
+    hl.bind("CTRL + ALT + SHIFT + " .. dir, hl.dsp.window.move({ workspace = beside }))
+end
 hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
 hl.bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 

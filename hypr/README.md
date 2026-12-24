@@ -48,6 +48,7 @@ Full, illustrated reference: the "Hyprland field guide" artifact (local copy ~/D
 | Super+Shift+arrows · Super+Ctrl+arrows | move (swap) window · resize (hold to repeat) |
 | Super+left-drag / right-drag | move / resize with the mouse |
 | Super+1…0 / Super+Shift+1…0 | go to / send window to workspace |
+| Ctrl+Alt+left / right · with Shift | workspace to the left / right · take the window along |
 | Super+Tab / Super+Shift+Tab · Super+scroll | next / previous used workspace |
 | Super+S / Super+Shift+S | scratchpad: show / send window (opens a terminal if empty) |
 | Super+G · Super+] / Super+[ | tab group toggle · next / previous tab |
