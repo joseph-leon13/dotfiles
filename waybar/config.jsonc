@@ -39,13 +39,12 @@
     "on-click": "~/.config/hypr/scripts/osk-toggle"
   },
 
-  // Khimaira, Space grey or Light for the whole desktop. Click: next. Right-click: choose.
+  // The theme of the whole desktop. Click to choose.
   "custom/theme": {
     "exec": "~/.config/hypr/scripts/khimaira-theme bar",
     "interval": "once",
     "return-type": "json",
-    "on-click": "~/.config/hypr/scripts/khimaira-theme next",
-    "on-click-right": "~/.config/hypr/scripts/khimaira-theme pick"
+    "on-click": "~/.config/hypr/scripts/khimaira-theme pick"
   },
 
   "group/tray": {

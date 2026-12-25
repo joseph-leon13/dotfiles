@@ -1,4 +1,4 @@
--- The desktop theme in Neovim: Khimaira, Lavender, Umbra, Space grey or Light, whichever is on.
+-- The desktop theme in Neovim: Khimaira, Lavender, Umbra, Ember, Space grey or Light, whichever is on.
 -- Catppuccin draws it, because it knows all the plugins; the colours come from khimaira-theme. The background is
 -- clear, so kitty's cloud shows. khimaira-theme sends SIGUSR1 after a switch, and open windows follow.
 local written = vim.fn.expand("~/.config/khimaira-theme/nvim.lua")

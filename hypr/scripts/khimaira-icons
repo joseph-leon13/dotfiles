@@ -14,6 +14,7 @@ THEMES = {
     "Khimaira": ("cyan", "Papirus-Dark"),
     "Khimaira-Lavender": ("violet", "Papirus-Dark"),
     "Khimaira-Umbra": ("indigo", "Papirus-Dark"),
+    "Khimaira-Ember": ("orange", "Papirus-Dark"),
     "Khimaira-Space": ("blue", "Papirus-Dark"),
     "Khimaira-Light": ("cyan", "Papirus-Light"),
 }
