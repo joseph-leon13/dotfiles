@@ -1,54 +1,147 @@
 #!/usr/bin/env python3
-"""Build an icon theme for each Khimaira theme: Papirus app and tray icons with matching folders.
+"""Build an icon theme for each Khimaira theme: Papirus app and tray icons, and our own folders.
 
-Only symlinks into /usr/share/icons/Papirus are created, under ~/.local/share/icons/Khimaira*.
-Safe to run again. Without papirus-icon-theme it changes nothing.
+A folder is a glowing outline in the theme's colours, not filled. Everything goes to
+~/.local/share/icons/Khimaira*. Safe to run again. Without papirus-icon-theme it changes nothing.
 """
 from pathlib import Path
+import runpy
 import sys
 
-SOURCE = Path("/usr/share/icons/Papirus")
+PAPIRUS = Path("/usr/share/icons/Papirus")
+ADWAITA = Path("/usr/share/icons/Adwaita/symbolic")
 ICONS = Path.home() / ".local/share/icons"
-# Icon theme: folder colour and the Papirus variant with readable tray icons.
-THEMES = {
-    "Khimaira": ("cyan", "Papirus-Dark"),
-    "Khimaira-Lavender": ("violet", "Papirus-Dark"),
-    "Khimaira-Umbra": ("indigo", "Papirus-Dark"),
-    "Khimaira-Ember": ("orange", "Papirus-Dark"),
-    "Khimaira-Space": ("blue", "Papirus-Dark"),
-    "Khimaira-Light": ("cyan", "Papirus-Light"),
+switcher = runpy.run_path(str(Path(__file__).resolve().with_name("khimaira-theme")))
+
+# One set for lists and sidebars, one for everything larger.
+SETS = {"small": (16, 8, 24), "large": (64, 25, 512)}
+OUTLINE = {
+    "small": "M1.5 12V4a1.2 1.2 0 0 1 1.2-1.2h3.4l1.6 1.8h5.6A1.2 1.2 0 0 1 14.5 5.8V12a1.2 1.2 0 0 1-1.2 1.2H2.7A1.2 1.2 0 0 1 1.5 12Z",
+    "large": "M7 47V17a5 5 0 0 1 5-5h12.5a4 4 0 0 1 2.9 1.2l4.4 4.6a4 4 0 0 0 2.9 1.2H52a5 5 0 0 1 5 5v23a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5Z",
 }
-SIZES = ("16x16", "22x22", "24x24", "32x32", "48x48", "64x64")
+OPEN = {
+    "small": OUTLINE["small"] + "M1.8 12.6 4 7.6h10.4",
+    "large": "M7 47V17a5 5 0 0 1 5-5h12.5a4 4 0 0 1 2.9 1.2l4.4 4.6a4 4 0 0 0 2.9 1.2H48a5 5 0 0 1 5 5v4"
+    "M8.5 50.5 17 31.5A5 5 0 0 1 21.500 28H57a3 3 0 0 1 2.700 4.200L52.500 49A5 5 0 0 1 48 52H11a3.500 3.500 0 0 1-4-5",
+}
+# Lines inside a large folder, around its middle at 32,36. Small folders are too small for them.
+SYMBOLS = {
+    "documents": "M26 28h9l4 4v12H26ZM29.500 35h6M29.500 39h6",
+    "download": "M32 28v13M26.500 36l5.500 5.500 5.500-5.500M25 45h14",
+    "music": "M28 42V30l10-2v12M28 42a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0ZM38 40a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0Z",
+    "pictures": "M23 28h18v16H23ZM23 41l5.500-5.500 4 4 3-3L41 42M35.500 32.500h.1",
+    "video": "M23 29h18v14H23ZM29.500 32.500v7l6-3.500Z",
+    "desktop": "M22 28h20v12H22ZM32 40v4M27.500 44h9",
+    "home": "M23 36l9-8 9 8M26 34v10h12V34",
+    "code": "M28 30l-6 6 6 6M36 30l6 6-6 6",
+    "templates": "M24 28h16v16H24ZM24 33h16M29.500 33v11",
+    "public": "M32 33a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM25.500 44c0-9 13-9 13 0",
+    "network": "M32 27a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM23 36h18M32 27c-5 5-5 13 0 18M32 27c5 5 5 13 0 18",
+    "locked": "M25.500 35h13v9h-13ZM28 35v-3a4 4 0 0 1 8 0v3",
+    "favorites": "M32 27.500l2.600 5.300 5.800.8-4.200 4.100 1 5.800-5.200-2.700-5.200 2.700 1-5.800-4.200-4.100 5.800-.8Z",
+    "recent": "M32 27a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM32 31v5l3.500 2.500",
+    "games": "M27 31h10a5 5 0 0 1 5 6v3a3 3 0 0 1-5.500 1.500L35 40h-6l-1.500 1.500A3 3 0 0 1 22 40v-3a5 5 0 0 1 5-6ZM28 34v3M26.500 35.500h3M36.500 35.500h.1",
+    "mail": "M23 29h18v14H23ZM23 30l9 7 9-7",
+    "archive": "M24 28h16v5H24ZM25.500 33v11h13V33M30 37h4",
+}
+ALIASES = {
+    "downloads": "download", "photo": "pictures", "image-people": "pictures", "videos": "video",
+    "projects": "code", "development": "code", "script": "code", "git": "code", "github": "code",
+    "gitlab": "code", "publicshare": "public", "remote": "network", "private": "locked",
+    "unlocked": "locked", "backup": "archive", "tar": "archive", "notes": "documents",
+    "books": "documents", "mail-cloud": "mail", "steam": "games",
+}
 
-if not SOURCE.is_dir():
-    sys.exit("papirus-icon-theme is not installed: sudo pacman -S papirus-icon-theme")
+# The one-colour symbols of the sidebar in Files. Papirus fills them, Adwaita draws outlines.
+SIDEBAR = {
+    "places": ["user-home", "user-desktop", "user-trash", "user-bookmarks", "network-workgroup", "network-server",
+               "folder", "folder-documents", "folder-download", "folder-music", "folder-pictures", "folder-projects",
+               "folder-publicshare", "folder-remote", "folder-templates", "folder-videos"],
+    "status": ["user-trash-full"],
+    "actions": ["document-open-recent", "media-eject"],
+    "devices": ["drive-harddisk", "drive-removable-media"],
+}
+SAME = {"network-computer": "network-workgroup"}
 
 
+def drawing(size, symbol, opened, theme):
+    """The glow is wide faint lines under the sharp one: every program draws those, unlike a blur."""
+    unit = SETS[size][0]
+    shape = (OPEN if opened else OUTLINE)[size]
+    signal = "#" + switcher["MAPS"][theme]["22e3ee"]
+    stops = (signal, switcher["GRADIENTS"][theme]["fill"][2])
+    light = theme == "light"
+    if size == "small":
+        glow, sharp = ((3.0, 0.16),), 1.15
+    else:
+        glow, sharp = tuple((12 - step, 0.016 + 0.0095 * step) for step in range(10)), 2.2
+    symbols = SYMBOLS.get(ALIASES.get(symbol, symbol), "") if size == "large" and not opened else ""
+    lines = [(shape, width, opacity * (0.55 if light else 1)) for width, opacity in glow]
+    if symbols:
+        lines.append((symbols, 5, 0.1 if light else 0.18))
+    lines.append((shape, sharp, 1))
+    if symbols:
+        lines.append((symbols, 1.9, 0.95))
+    paths = "".join(f'<path d="{d}" stroke-width="{width}" stroke-opacity="{opacity:.2f}"/>' for d, width, opacity in lines)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{unit}" height="{unit}" viewBox="0 0 {unit} {unit}">'
+        f'<defs><linearGradient id="a" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{unit}" y2="{unit}">'
+        f'<stop offset="0" stop-color="{stops[0]}"/><stop offset="1" stop-color="{stops[1]}"/></linearGradient></defs>'
+        f'<g fill="none" stroke="url(#a)" stroke-linecap="round" stroke-linejoin="round">{paths}</g></svg>\n'
+    )
 
-def build(name, colour, parent):
+
+def folder_names():
+    """Every folder name Papirus colours, so none of its filled ones is left."""
+    names = {icon.stem.replace("-blue", "", 1) for kind in ("folder", "user") for icon in (PAPIRUS / "64x64/places").glob(f"{kind}-blue*.svg")
+             if not icon.stem.startswith("folder-bluegrey") and not icon.stem.startswith("user-bluegrey")}
+    return names | {"inode-directory", "folder-home", "folder-bookmark", "folder-images", "folder-publicshare"}
+
+
+def clear(target):
+    """Remove what an earlier run left: only its own links and drawings."""
+    for places in target.glob("*/places"):
+        for icon in places.glob("*.svg"):
+            icon.unlink()
+        places.rmdir()
+        places.parent.rmdir()
+
+
+def sidebar(places):
+    """Links to Adwaita's outlines, which come with GTK."""
+    sources = {name: ADWAITA / kind / f"{name}-symbolic.svg" for kind, names in SIDEBAR.items() for name in names}
+    sources |= {name: sources[other] for name, other in SAME.items()}
+    places.mkdir(parents=True)
+    for name, source in sources.items():
+        if source.exists():
+            (places / f"{name}-symbolic.svg").symlink_to(source)
+
+
+def build(theme, names):
+    name = switcher["ICONS"][theme]
+    parent = "Papirus-Light" if theme == "light" else "Papirus-Dark"
     target = ICONS / name
-    folders = []
-    for size in SIZES:
-        source = SOURCE / size / "places"
-        icons = [*source.glob(f"folder-{colour}*.svg"), *source.glob(f"user-{colour}*.svg")]
-        if not icons:
-            continue
-        places = target / size / "places"
-        places.mkdir(parents=True, exist_ok=True)
-        folders.append(size)
-        for icon in icons:
-            link = places / icon.name.replace("-" + colour, "", 1)
-            if link.is_symlink():
-                link.unlink()
-            link.symlink_to(icon)
-    index = ["[Icon Theme]", "Name=" + name, f"Comment={parent} with {colour} folders",
+    clear(target)
+    index = ["[Icon Theme]", "Name=" + name, f"Comment={parent} with glowing folder outlines",
              f"Inherits={parent},Adwaita,hicolor",
-             "Directories=" + ",".join(f"{size}/places" for size in folders), ""]
-    for size in folders:
-        index += [f"[{size}/places]", "Context=Places", "Size=" + size.split("x")[0], "Type=Fixed", ""]
+             "Directories=" + ",".join(f"{size}/places" for size in (*SETS, "symbolic")), ""]
+    for size, (unit, least, most) in SETS.items():
+        places = target / size / "places"
+        places.mkdir(parents=True)
+        for icon in names:
+            opened = icon.endswith("-open") or icon in ("folder-drag-accept", "folder-visiting")
+            symbol = icon.removeprefix("folder-").removeprefix("user-")
+            symbol = {"bookmark": "favorites", "images": "pictures"}.get(symbol, symbol)
+            (places / f"{icon}.svg").write_text(drawing(size, symbol, opened, theme))
+        index += [f"[{size}/places]", "Context=Places", f"Size={unit}", f"MinSize={least}",
+                  f"MaxSize={most}", "Type=Scalable", ""]
+    sidebar(target / "symbolic/places")
+    index += ["[symbolic/places]", "Context=Places", "Size=16", "MinSize=8", "MaxSize=512", "Type=Scalable", ""]
     (target / "index.theme").write_text("\n".join(index))
     print("Icon theme ready:", target)
 
 
-for name, (colour, parent) in THEMES.items():
-    build(name, colour, parent)
+if not PAPIRUS.is_dir():
+    sys.exit("papirus-icon-theme is not installed: sudo pacman -S papirus-icon-theme")
+for each in switcher["ICONS"]:
+    build(each, folder_names())

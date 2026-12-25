@@ -26,8 +26,8 @@ see-through), **Ember** (warm black with orange clouds), **Space grey** and **Li
 grid, volume popup, kitty, Zed, GTK apps and Aether together. Each laptop keeps its own choice in
 `~/.config/khimaira-theme`. Files changes while open (`nautilus/khimaira_theme.py`, needs `nautilus-python`); other GTK apps change when reopened.
 Edit colours in `theme/` (written in Khimaira colours; the script maps them to the other themes),
-then run `khimaira-theme refresh`. Folder icons need the `papirus-icon-theme` package, then
-`scripts/khimaira-icons`.
+then run `khimaira-theme refresh`. Folders are glowing outlines in the theme's
+colours, drawn by `scripts/khimaira-icons`; app icons come from the `papirus-icon-theme` package.
 kitty is the terminal and its remote-control settings are untouched (Khimaira rosters use them).
 
 ## Keys (Super = Windows key)

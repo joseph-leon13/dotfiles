@@ -71,3 +71,9 @@ toolbarview > .bottom-bar.raised { background-color: var(--khimaira-bar); }
 :not(.isolated) > .content-pane :not(.isolated) > .sidebar-pane,
 :not(.isolated) > .sidebar-pane :not(.isolated) > .content-pane { background-color: var(--khimaira-middle); }
 .navigation-sidebar { background-color: transparent; }
+
+/* Sidebar symbols in the theme's colour, with the same glow as the folders. */
+.navigation-sidebar row image:not(.warning) {
+  color: var(--accent-color);
+  -gtk-icon-shadow: 0 0 5px color-mix(in srgb, var(--accent-color) 70%, transparent);
+}
