@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Switch the whole desktop between the Khimaira, Lavender, Umbra, Ember, Space grey and Light themes.
+"""Switch the whole desktop between the Khimaira, Lavender, Umbra, Ember, Ichor, Space grey and Light themes.
 
     khimaira-theme              show the current theme
     khimaira-theme next         switch to the next one
     khimaira-theme pick         choose from a menu
     khimaira-theme list         every theme with its colours, for the popup of the bar icon
-    khimaira-theme set <name>   khimaira | lavender | umbra | ember | space | light
+    khimaira-theme set <name>   khimaira | lavender | umbra | ember | ichor | space | light
     khimaira-theme refresh      write the files again and reload (login, install.sh)
     khimaira-theme bar          JSON for the waybar icon
 
@@ -27,50 +27,51 @@ HOME = Path.home()
 DOTFILES = Path(__file__).resolve().parents[2]
 SOURCES = DOTFILES / "theme"
 OUT = HOME / ".config/khimaira-theme"
-LABELS = {"khimaira": "Khimaira", "lavender": "Lavender", "umbra": "Umbra", "ember": "Ember", "space": "Space grey", "light": "Light"}
+LABELS = {"khimaira": "Khimaira", "lavender": "Lavender", "umbra": "Umbra", "ember": "Ember", "ichor": "Ichor", "space": "Space grey", "light": "Light"}
 # The bar and GTK windows show the wallpaper through their background. Not lower: over a white window (black for Light)
 # muted text would drop under 4.5:1.
-OPACITY = {"khimaira": 0.86, "lavender": 0.86, "umbra": 0.9, "ember": 0.9, "space": 0.9, "light": 0.9}
+OPACITY = {"khimaira": 0.86, "lavender": 0.86, "umbra": 0.9, "ember": 0.9, "ichor": 0.9, "space": 0.9, "light": 0.9}
 # Terminals show the cloud of Argus and Aether behind the text, and the wallpaper through it. kitty paints a solid
 # picture without any transparency, so <theme>-terminal.png carries its own (72%, Light 82%) and lies over the flat
 # colour at this opacity. Together about 80%, Light 90%. The owner wants the desktop to show.
-TERMINAL_OPACITY = {"khimaira": 0.3, "lavender": 0.3, "umbra": 0.3, "ember": 0.3, "space": 0.3, "light": 0.45}
+TERMINAL_OPACITY = {"khimaira": 0.3, "lavender": 0.3, "umbra": 0.3, "ember": 0.3, "ichor": 0.3, "space": 0.3, "light": 0.45}
 # Selected things are filled with a soft gradient, the same as in Argus and Aether.
 GRADIENTS = {
     "khimaira": {"fill": ["#93cdd3", "#a0bdd8", "#aaade0"], "row": ["#8c0b424b", "#3d29406f", "#0f29406f"]},
     "lavender": {"fill": ["#d0b0da", "#bdb6ea", "#a6c0f4"], "row": ["#8c4c375b", "#3d3e467a", "#0f3e467a"]},
     "umbra": {"fill": ["#cda3a6", "#bda9c2", "#a9a0dc"], "row": ["#8c4e2b30", "#3d453e69", "#0f453e69"]},
     "ember": {"fill": ["#ffb56b", "#ff9f4f", "#f58a45"], "row": ["#4dff8028", "#21ff8c3c", "#0aff8c3c"]},
+    "ichor": {"fill": ["#ead796", "#d9b550", "#aeab62"], "row": ["#47c8a03c", "#26aa9650", "#0daa9650"]},
     "space": {"fill": ["#9fc3e4", "#adb8da", "#bcb0d6"], "row": ["#8c2a4564", "#3d42436d", "#0f42436d"]},
     "light": {"fill": ["#0a6872", "#2a5785", "#4f4a90"], "row": ["#8c8cccd5", "#4ca6b4e6", "#0fa6b4e6"]},
 }
 
-# Khimaira, Lavender, Umbra, Ember, Space grey, Light. The first ten rows are the Argus and Aether tokens.
+# Khimaira, Lavender, Umbra, Ember, Ichor, Space grey, Light. The first ten rows are the Argus and Aether tokens.
 COLOURS = """
-000000 1e1e2e 0b0607 0b0704 282c33 ffffff  bg
-0b0f14 181825 161012 17100b 2f343e f4f6f7  surface
-11171d 2d2e43 1b1520 26190f 363c46 e9edf0  hover
-1a2027 313244 292325 35251a 404754 dde2e6  line
-4a525b 585b70 595355 5c5048 5f6673 aeb5bc  hairline
-9ea6af acb3cd b9abb1 d0bfb1 b6bcc8 434a54  muted
-c9ced3 bac2de cfc5ca dfd2c7 d3d7de 2a3038  text
-f2f4f5 cdd6f4 efe8eb f8f0e9 e6e9ed 0b0f14  ink
-22e3ee b4befe a99bff ff9f4a 74ade8 087c85  signal
-0e7c84 45475a 4a3547 6b3d18 3d5a78 bfe3e6  selected
-252d36 45475a 3a2c38 3d2a1c 4a5160 d0d7dc  pressed
-5f6873 6c7086 756b6f 938375 777f91 818d99  bright black
-6b737c 7f849c 8f8288 ab998b 878e9c 6e7780  placeholder
-f0716f f38ba8 e08a92 f08d86 d07277 b3372f  red
-ff8f8a f5a9be eda6ab f5a199 e08b90 c9453c  bright red
-7fd8a4 a6e3a1 a9c8a0 b5c98a a1c181 1f7a4d  green
-a3e8bf bfebbb c0dab8 cbdca6 b8d39c 26905b  bright green
-e5c07b f9e2af dcc08c f0c674 dec184 8a6100  yellow
-f2d59b fbecc8 ead4a8 f8dca0 ebd3a2 a07200  bright yellow
-5da9f0 89b4fa 9aa4f0 8fb4d8 7eb2f0 1f65b0  blue
-8bc4fa a9c8fb b4bcf6 b0cdea 9cc6f5 2c78c9  bright blue
-b79cf2 f5c2e7 cda3c8 d3a0b8 b98fd8 7a4bc0  magenta
-d0bcfa f8d5ee dfc0dc e6bccf cfaee6 8f5fd6  bright magenta
-7df0f6 89dceb b4d0dc 8fcabf 8accd6 0a939e  bright cyan
+000000 1e1e2e 0b0607 0b0704 080a07 282c33 ffffff  bg
+0b0f14 181825 161012 17100b 12150f 2f343e f4f6f7  surface
+11171d 2d2e43 1b1520 26190f 1e2319 363c46 e9edf0  hover
+1a2027 313244 292325 35251a 2b3024 404754 dde2e6  line
+4a525b 585b70 595355 5c5048 51564a 5f6673 aeb5bc  hairline
+9ea6af acb3cd b9abb1 d0bfb1 d0cab8 b6bcc8 434a54  muted
+c9ced3 bac2de cfc5ca dfd2c7 d9d3c2 d3d7de 2a3038  text
+f2f4f5 cdd6f4 efe8eb f8f0e9 f2edde e6e9ed 0b0f14  ink
+22e3ee b4befe a99bff ff9f4a ddb64e 74ade8 087c85  signal
+0e7c84 45475a 4a3547 6b3d18 57481f 3d5a78 bfe3e6  selected
+252d36 45475a 3a2c38 3d2a1c 32371f 4a5160 d0d7dc  pressed
+5f6873 6c7086 756b6f 938375 858874 777f91 818d99  bright black
+6b737c 7f849c 8f8288 ab998b 9d9e8a 878e9c 6e7780  placeholder
+f0716f f38ba8 e08a92 f08d86 e88b74 d07277 b3372f  red
+ff8f8a f5a9be eda6ab f5a199 f0a591 e08b90 c9453c  bright red
+7fd8a4 a6e3a1 a9c8a0 b5c98a a9c07e a1c181 1f7a4d  green
+a3e8bf bfebbb c0dab8 cbdca6 c2d49c b8d39c 26905b  bright green
+e5c07b f9e2af dcc08c f0c674 e8cd74 dec184 8a6100  yellow
+f2d59b fbecc8 ead4a8 f8dca0 f2dea0 ebd3a2 a07200  bright yellow
+5da9f0 89b4fa 9aa4f0 8fb4d8 93b1c4 7eb2f0 1f65b0  blue
+8bc4fa a9c8fb b4bcf6 b0cdea b3cad8 9cc6f5 2c78c9  bright blue
+b79cf2 f5c2e7 cda3c8 d3a0b8 cda2ac b98fd8 7a4bc0  magenta
+d0bcfa f8d5ee dfc0dc e6bccf e0bfc6 cfaee6 8f5fd6  bright magenta
+7df0f6 89dceb b4d0dc 8fcabf 9cc7b2 8accd6 0a939e  bright cyan
 """
 ROWS = [line.split(maxsplit=len(LABELS)) for line in COLOURS.strip().splitlines()]
 MAPS = {name: {row[0]: row[i] for row in ROWS} for i, name in enumerate(LABELS)}
@@ -84,7 +85,7 @@ LINKS = {
     "swayosd.css": ".config/swayosd/style.css",
     "zed.json": ".config/zed/themes/khimaira.json",
 }
-ICONS = {"khimaira": "Khimaira", "lavender": "Khimaira-Lavender", "umbra": "Khimaira-Umbra", "ember": "Khimaira-Ember", "space": "Khimaira-Space", "light": "Khimaira-Light"}
+ICONS = {"khimaira": "Khimaira", "lavender": "Khimaira-Lavender", "umbra": "Khimaira-Umbra", "ember": "Khimaira-Ember", "ichor": "Khimaira-Ichor", "space": "Khimaira-Space", "light": "Khimaira-Light"}
 
 
 def recolour(text, theme):
@@ -230,7 +231,7 @@ def run(*command):
 def reload(theme):
     light = theme == "light"
     interface = "org.gnome.desktop.interface"
-    accent = {"khimaira": "teal", "lavender": "purple", "umbra": "purple", "ember": "orange", "space": "blue", "light": "teal"}[theme]
+    accent = {"khimaira": "teal", "lavender": "purple", "umbra": "purple", "ember": "orange", "ichor": "yellow", "space": "blue", "light": "teal"}[theme]
     icons = ICONS[theme]
     if not (HOME / ".local/share/icons" / icons / "index.theme").exists():
         icons = "Adwaita"
