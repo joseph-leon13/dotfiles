@@ -59,6 +59,15 @@ local aether = exists(aetherRoot .. "/.local/venv/bin/python") and aetherRoot ..
 local shell = exists(aetherRoot .. "/deploy/laptop/open-shell") and exists("/usr/bin/quickshell")
     and aetherRoot .. "/deploy/laptop/open-shell" or nil
 
+-- How a workspace arranges its windows (Super+W). Global, so that the bar and khimaira-theme reach it.
+-- The large window and the grid are kept, the order and the locks last until logout.
+grids = dofile(hyprDir .. "/grids.lua").start({
+    choicePath = home .. "/.local/state/hypr/grid",
+    loginPath  = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/hypr/"
+        .. (os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or "none") .. "/grid",
+    colours    = theme,
+})
+
 -- Shared values the host file can use or override.
 local ctx = {
     home     = home,
@@ -139,7 +148,7 @@ hl.config({
         },
         resize_on_border = true,
         allow_tearing = false,
-        layout = "dwindle",
+        layout = grids.layout(),
     },
 
     decoration = {
@@ -286,10 +295,16 @@ key(mod .. " + J",          "Windows: Side by side or stacked", hl.dsp.layout("t
 local resizeStep = { left = { -40, 0 }, right = { 40, 0 }, up = { 0, -40 }, down = { 0, 40 } }
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
     key(mod .. " + " .. dir,          "Windows: Select the one beside", hl.dsp.focus({ direction = dir }))
-    key(mod .. " + SHIFT + " .. dir,  "Windows: Move", hl.dsp.window.move({ direction = dir }))
-    key(mod .. " + CTRL + " .. dir,   "Windows: Resize",
-        hl.dsp.window.resize({ x = resizeStep[dir][1], y = resizeStep[dir][2], relative = true }), { repeating = true })
+    key(mod .. " + SHIFT + " .. dir,  "Windows: Move", function() grids.move(dir) end)
+    key(mod .. " + CTRL + " .. dir,   "Windows: Resize (in a grid it also locks)",
+        function() grids.resize(resizeStep[dir][1], resizeStep[dir][2]) end, { repeating = true })
 end
+if shell then
+    key(mod .. " + W",      "Windows: Choose a grid", hl.dsp.global("aether:grids"))
+end
+key(mod .. " + SHIFT + W",  "Windows: Sort the grid by name", function() grids.tidy() end)
+key(mod .. " + Y",          "Windows: Lock in place, or unlock", function() grids.lock() end)
+key(mod .. " + SHIFT + Y",  "Windows: Unlock all", function() grids.unlockAll() end)
 key(mod .. " + C",          "Windows: Centre a floating window", hl.dsp.window.center({}))
 key(mod .. " + SHIFT + P",  "Windows: Keep a floating window on every workspace", hl.dsp.window.pin({}))
 -- Alt+Tab cycles windows on this workspace and raises the one it lands on.

@@ -46,7 +46,9 @@ Full, illustrated reference: the "Hyprland field guide" artifact (local copy ~/D
 | Super+Q · Super+F · Super+T | close · fullscreen · float/tile |
 | Super+C · Super+Shift+P · Super+P · Super+J | centre floating · pin · pseudo-tile · flip split |
 | Super+arrows · Alt+Tab / Alt+Shift+Tab | focus by direction · cycle windows |
-| Super+Shift+arrows · Super+Ctrl+arrows | move (swap) window · resize (hold to repeat) |
+| Super+Shift+arrows · Super+Ctrl+arrows | move (swap) window · resize (hold to repeat; in a grid it also locks) |
+| Super+W · Super+Shift+W | choose a window grid · sort it by name |
+| Super+Y · Super+Shift+Y | lock a window in its place, or unlock · unlock all |
 | Super+left-drag / right-drag | move / resize with the mouse |
 | Super+1…0 / Super+Shift+1…0 | go to / send window to workspace |
 | Ctrl+Alt+left / right · with Shift | workspace to the left / right · take the window along |
@@ -64,6 +66,11 @@ Full, illustrated reference: the "Hyprland field guide" artifact (local copy ~/D
 
 Super+/ reads the descriptions in hyprland.lua ("Group: words"), so a key added there shows up by itself.
 In the Print picker: V video, D draw on it, T copy the text in it, P pointer, Enter to take it.
+
+**Window grids** (`grids.lua`): the grid icon in the bar or Super+W arranges every workspace as an even
+grid, a grid with one larger window, one tall window beside a grid, or columns. Normal tiles are the
+default. Locked windows have a gold border and keep their place while the others share the rest. The
+grid is kept in `~/.local/state/hypr/grid`; locks last until logout. Test: `lua tests/hypr_grids.lua`.
 
 **Displays** (`displays.lua`, `scripts/screens both|mirror|external|laptop|next`): only on machines with a
 built-in display. The choice is kept in `~/.local/state/hypr/displays`. Unplugging the external display

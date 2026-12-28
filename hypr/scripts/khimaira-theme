@@ -140,6 +140,7 @@ def hyprland(theme):
 return {{
     active     = "rgba({colours['22e3ee']}ff)",
     inactive   = "rgba({colours['1a2027']}ff)",
+    locked     = "rgba({colours['e5c07b']}ff)",
     background = 0x{colours['000000']},
     blur       = false,
 }}
@@ -260,7 +261,8 @@ def reload(theme):
         "eval",
         f"local t = dofile('{OUT}/hyprland.lua'); "
         "hl.config({ general = { col = { active_border = t.active, inactive_border = t.inactive } }, "
-        "misc = { background_color = t.background }, decoration = { blur = { enabled = t.blur } } })",
+        "misc = { background_color = t.background }, decoration = { blur = { enabled = t.blur } } }); "
+        "if grids then grids.paint(t) end",
     )
     run("hyprctl", "hyprpaper", "wallpaper", f",{SOURCES}/wallpaper-{theme}.png,cover")
     run("pkill", "-USR2", "-x", "waybar")
