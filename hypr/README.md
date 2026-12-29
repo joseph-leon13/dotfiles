@@ -36,7 +36,7 @@ Full, illustrated reference: the "Hyprland field guide" artifact (local copy ~/D
 
 | Keys | Action |
 |---|---|
-| Super alone | Every workspace and its windows, and typing searches, as in GNOME (plain launcher without Aether) |
+| Super+O | Every workspace and its windows, and typing searches (plain launcher without Aether) |
 | Super+Space / Super+A | Aether menu: apps, settings, requests (plain launcher without Aether) / touch-friendly app grid |
 | Super+Shift+Space | plain app launcher |
 | Super+D / Super+Shift+D · Super+U | talk to Aether / its whole window · watch Aether's own desktop |
@@ -52,7 +52,7 @@ Full, illustrated reference: the "Hyprland field guide" artifact (local copy ~/D
 | Super+left-drag / right-drag | move / resize with the mouse |
 | Super+1…0 / Super+Shift+1…0 | go to / send window to workspace |
 | Ctrl+Alt+left / right · with Shift | workspace to the left / right · take the window along |
-| Super+Tab / Super+Shift+Tab · Super+scroll | next / previous used workspace |
+| Super+Tab / Super+Shift+Tab · Super+scroll | next / previous used workspace (in the teams view: its members) |
 | Super+S / Super+Shift+S | scratchpad: show / send window (opens a terminal if empty) |
 | Super+G · Super+] / Super+[ | tab group toggle · next / previous tab |
 | Super+I | settings menu: Wi-Fi, Bluetooth, sound, power profile, battery, touchpad, appearance |
@@ -71,6 +71,13 @@ In the Print picker: V video, D draw on it, T copy the text in it, P pointer, En
 grid, a grid with one larger window, one tall window beside a grid, or columns. Normal tiles are the
 default. Locked windows have a gold border and keep their place while the others share the rest. The
 grid is kept in `~/.local/state/hypr/grid`; locks last until logout. Test: `lua tests/hypr_grids.lua`.
+
+**Teams** (`teams.lua`, one of the grids): the team leads side by side on top, and below them one window, a
+member of the selected team. Super+scroll (a wheel or two fingers) or Super+Tab shows its next member.
+Scrolling sideways (with Shift on a wheel) or Super+left/right selects another team; when there are more
+leads than fit, their row scrolls along. Super+up/down goes between lead and member, and Super+Shift+left/right
+moves a team. The team comes from the window title: `codex-3 | Room memory`,
+`builders-native | Room memory | lead`. Windows without a team come last; without any team it is an even grid.
 
 **Displays** (`displays.lua`, `scripts/screens both|mirror|external|laptop|next`): only on machines with a
 built-in display. The choice is kept in `~/.local/state/hypr/displays`. Unplugging the external display

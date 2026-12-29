@@ -268,11 +268,11 @@ key(mod .. " + SHIFT + C",  "Apps: Claude in a terminal", hl.dsp.exec_cmd(term .
 key(mod .. " + SHIFT + X",  "Apps: Codex in a terminal", hl.dsp.exec_cmd(term .. " --title Codex --directory " .. home .. " codex"))
 -- One menu for apps, settings and requests. Without Aether's shell it is the plain launcher.
 key(mod .. " + Space",      "Apps: Search apps and settings, or ask Aether", inShell("menu", ctx.launcher))
--- Super pressed and let go on its own, as in GNOME: every workspace, and typing searches. Used with
--- another key or the mouse, Super does not open it.
-for _, side in ipairs({ "L", "R" }) do
-    key(mod .. " + SUPER_" .. side, "Apps: See every workspace, or type to search", inShell("overview", ctx.launcher), { release = true })
-end
+-- Super alone does nothing, so it never gets in the way of a combination.
+key(mod .. " + O",          "Apps: See every workspace, or type to search", inShell("overview", ctx.launcher))
+hl.on("input.keyboard.key", function(code, _, state)
+    if code == 133 or code == 134 then grids.hold(state == 1) end -- left and right Super
+end)
 key(mod .. " + SHIFT + Space", "Apps: Plain app search", hl.dsp.exec_cmd(ctx.launcher))
 key(mod .. " + A",          "Apps: All apps as icons", hl.dsp.exec_cmd(ctx.appGrid))
 key(mod .. " + E",          "Apps: Files", hl.dsp.exec_cmd(ctx.fileManager))
@@ -294,7 +294,7 @@ key(mod .. " + P",          "Windows: Own size inside its tile", hl.dsp.window.p
 key(mod .. " + J",          "Windows: Side by side or stacked", hl.dsp.layout("togglesplit"))
 local resizeStep = { left = { -40, 0 }, right = { 40, 0 }, up = { 0, -40 }, down = { 0, 40 } }
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
-    key(mod .. " + " .. dir,          "Windows: Select the one beside", hl.dsp.focus({ direction = dir }))
+    key(mod .. " + " .. dir,          "Windows: Select the one beside", function() grids.select(dir) end)
     key(mod .. " + SHIFT + " .. dir,  "Windows: Move", function() grids.move(dir) end)
     key(mod .. " + CTRL + " .. dir,   "Windows: Resize (in a grid it also locks)",
         function() grids.resize(resizeStep[dir][1], resizeStep[dir][2]) end, { repeating = true })
@@ -365,10 +365,17 @@ end
 hl.workspace_rule({ workspace = "special:scratch", on_created_empty = term })
 key(mod .. " + S",          "Workspaces: Scratchpad over anything", hl.dsp.workspace.toggle_special("scratch"))
 key(mod .. " + SHIFT + S",  "Workspaces: Put the window in the scratchpad", hl.dsp.window.move({ workspace = "special:scratch" }))
-key(mod .. " + Tab",         "Workspaces: Next in use", hl.dsp.focus({ workspace = "e+1" }))
-key(mod .. " + SHIFT + Tab", "Workspaces: Previous in use", hl.dsp.focus({ workspace = "e-1" }))
-hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
+-- In the teams view Tab and scrolling go through the teams, elsewhere through the workspaces. A mouse scrolls
+-- sideways with Shift. Two fingers on a touchpad come through grids.hold.
+local nextSpace, previousSpace = hl.dsp.focus({ workspace = "e+1" }), hl.dsp.focus({ workspace = "e-1" })
+key(mod .. " + Tab",         "Workspaces: Next in use (teams view: next member)", function() grids.turn(1, nextSpace) end)
+key(mod .. " + SHIFT + Tab", "Workspaces: Previous in use (teams view: previous member)", function() grids.turn(-1, previousSpace) end)
+hl.bind(mod .. " + mouse_down",  function() grids.scroll(1, false, nextSpace) end)
+hl.bind(mod .. " + mouse_up",    function() grids.scroll(-1, false, previousSpace) end)
+hl.bind(mod .. " + mouse_right", function() grids.scroll(1, true) end)
+hl.bind(mod .. " + mouse_left",  function() grids.scroll(-1, true) end)
+hl.bind(mod .. " + SHIFT + mouse_down", function() grids.scroll(1, true) end)
+hl.bind(mod .. " + SHIFT + mouse_up",   function() grids.scroll(-1, true) end)
 
 -- Screenshots, as in GNOME: Print picks an area, the screen or a window; with Shift the screen,
 -- with Alt the current window. Newer ThinkPads send their own code for the key.

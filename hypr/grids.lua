@@ -2,10 +2,14 @@
 -- hyprland.lua starts it. The keys there and the bar's popup in khimaira-aether (panels/GridPanel.qml)
 -- use the functions below; from outside it is `hyprctl eval 'grids.choose("big")'`.
 -- The first window of a workspace is its large one. Locked windows keep their place, the others share
--- what is left. "normal" is Hyprland's own tiling, where nothing can be locked.
+-- what is left. "normal" is Hyprland's own tiling, where nothing can be locked. "teams" has the team
+-- leads on top and one member below (teams.lua); it sets all places itself, so nothing is locked there either.
 -- Test: tests/hypr_grids.lua.
 
-local GRIDS = { "normal", "even", "big", "side", "columns" }
+local folder = debug.getinfo(1, "S").source:match("^@(.*/)") or ""
+local teams = dofile(folder .. "teams.lua")
+
+local GRIDS = { "normal", "even", "big", "side", "columns", "teams" }
 local CELL_ASPECT = 2 -- a cell is about twice as wide as it is high
 local COLUMN = 500 -- columns narrower than this wrap
 local SMALLEST = { w = 200, h = 120 } -- nothing gets smaller by hand, and less free space stays empty
@@ -233,10 +237,11 @@ local function start(options)
     local large = kept[2] or ""
 
     -- By workspace id: `order` as shown, `seen` as Hyprland last listed them, `locked` parts of the
-    -- area, `places` as last given. All by window address.
+    -- area, `places` as last given. All by window address. In the teams view also its `teams`, the
+    -- `hidden` windows, and what is looked at in `view` (see teams.lua).
     local spaces = {}
     local function spaceOf(key)
-        spaces[key] = spaces[key] or { order = {}, seen = {}, locked = {}, places = {} }
+        spaces[key] = spaces[key] or { order = {}, seen = {}, locked = {}, places = {}, hidden = {}, view = { shown = {} } }
         return spaces[key]
     end
     for _, line in ipairs(readLines(options.loginPath)) do
@@ -383,7 +388,15 @@ local function start(options)
         end
         space.order, space.seen = all, now
         space.area = { x = ctx.area.x, y = ctx.area.y, w = ctx.area.w, h = ctx.area.h }
-        space.places = solve(grid, space.area, order, space.locked)
+        space.teams = grid == "teams" and teams.group(order, function(id)
+            local window = byId[id].window
+            return window and window.title or ""
+        end) or nil
+        if space.teams then
+            space.places, space.hidden = teams.places(space.area, space.teams, space.view)
+        else
+            space.places, space.hidden = solve(grid, space.area, order, space.locked), {}
+        end
         for id, box in pairs(space.places) do byId[id]:place(box) end
         if isChanged then settleLater() end
     end
@@ -427,10 +440,12 @@ local function start(options)
         if space and space.places[window.address] then return window.address, space, window end
     end
 
+    local function hasLocks() return choice ~= "normal" and choice ~= "teams" end
+
     function grids.choose(grid)
         if not indexOf(GRIDS, grid) then return end
         choice = grid
-        if grid == "normal" then
+        if not hasLocks() then
             for _, space in pairs(spaces) do space.locked = {} end
         end
         saveChoice()
@@ -441,6 +456,7 @@ local function start(options)
 
     --- Locks a window where it is, or lets it go.
     function grids.lock(address)
+        if choice == "teams" then return notice("The teams view keeps every lead in place by itself.") end
         if choice == "normal" then return notice("Choose a grid first. Normal tiles cannot be locked.") end
         local id, space = find(address)
         if not id then return notice("Only a tiled window can be locked.") end
@@ -453,7 +469,8 @@ local function start(options)
         refresh()
     end
 
-    --- By name, the large window first. In "CODEX · MASTER · build3" the name is build3.
+    --- By name, the large window first. In "CODEX · MASTER · build3" the name is build3. In the teams view
+    --- by team, then by name.
     function grids.tidy()
         local workspace = hl.get_active_workspace()
         local space = workspace and spaces[tostring(workspace.id)]
@@ -463,7 +480,10 @@ local function start(options)
             local window = hl.get_window("address:" .. id)
             local title = window and window.title or ""
             local name = title:match("^.*·%s*(.+)$") or title
-            key[id] = string.format("%d%s\0%s\0%04d", title == large and 0 or 1, name:lower(), title, i)
+            local _, team = teams.parse(title)
+            local first = title == large and "0" or "1"
+            if choice == "teams" then first = (team or ""):lower() end
+            key[id] = string.format("%s\0%s\0%s\0%04d", first, name:lower(), title, i)
         end
         table.sort(space.order, function(a, b) return key[a] < key[b] end)
         refresh()
@@ -471,7 +491,7 @@ local function start(options)
 
     --- Puts a window in the large place, also a locked one.
     function grids.enlarge(address)
-        if choice == "normal" then return notice("Choose a grid first.") end
+        if not hasLocks() then return notice("Choose a grid with a large place first.") end
         local id, space, window = find(address)
         if not id then return end
         table.remove(space.order, indexOf(space.order, id))
@@ -490,6 +510,7 @@ local function start(options)
     --- Resizes the active window and locks it at that size.
     function grids.resize(x, y)
         local id, space = find()
+        if id and space.teams then return notice("The teams view sets the sizes itself.") end
         if choice == "normal" or not id then
             hl.dispatch(hl.dsp.window.resize({ x = x, y = y, relative = true }))
             return
@@ -522,6 +543,15 @@ local function start(options)
     --- Swaps the active window with the one beside it. Locked ones stay where they are.
     function grids.move(direction)
         local id, space = find()
+        if id and space.teams then
+            local order = teams.moved(space.teams, id, direction)
+            if not order then return end
+            for _, other in ipairs(space.order) do
+                if not indexOf(order, other) then order[#order + 1] = other end
+            end
+            space.order = order
+            return refresh()
+        end
         local other = choice ~= "normal" and id and neighbour(space.places, id, direction, space.locked)
         if not other then
             -- Normal tiles, a floating window, or the edge of the screen: there may be another screen.
@@ -535,6 +565,126 @@ local function start(options)
         space.order[a], space.order[b] = space.order[b], space.order[a]
         refresh()
     end
+
+    ---- THE TEAMS VIEW ----
+
+    local function focus(id) hl.dispatch(hl.dsp.focus({ window = "address:" .. id })) end
+
+    --- This workspace while it shows teams.
+    local function teamSpace()
+        local workspace = hl.get_active_workspace()
+        local space = workspace and spaces[tostring(workspace.id)]
+        if choice == "teams" and space and space.teams then return space end
+    end
+
+    -- What is typed must never go to a window that just left the screen: the one now in its row gets it.
+    local function show(space)
+        local active = hl.get_active_window()
+        local team, number = teams.find(space.teams, active and active.address)
+        refresh()
+        if not team or not space.hidden[active.address] then return end
+        local selected = teams.named(space.teams, space.view.team)
+        focus(number > 0 and teams.seat(selected, space.view) or selected.lead)
+    end
+
+    --- Selects the team left or right of the selected one. The leads scroll when it is off the screen.
+    local function selectTeam(space, step)
+        local _, at = teams.named(space.teams, space.view.team)
+        local team = at and space.teams[at + step]
+        if not team then return end
+        local active = hl.get_active_window()
+        local from, number = teams.find(space.teams, active and active.address)
+        space.view.team = team.name
+        show(space)
+        if from then focus(number > 0 and teams.seat(team, space.view) or team.lead) end
+        return true
+    end
+
+    --- Selects the window beside the active one: left and right another team, up the lead, down the member.
+    function grids.select(direction)
+        local id, space = find()
+        if not id or not space.teams then return hl.dispatch(hl.dsp.focus({ direction = direction })) end
+        if direction == "left" or direction == "right" then
+            if not selectTeam(space, direction == "left" and -1 or 1) and #hl.get_monitors() > 1 then
+                hl.dispatch(hl.dsp.focus({ direction = direction }))
+            end
+            return
+        end
+        local team = teams.find(space.teams, id)
+        local other = direction == "up" and team.lead or teams.seat(team, space.view)
+        if other and other ~= id then focus(other) end
+    end
+
+    --- Shows the next or previous member of the selected team. Outside the teams view it does `otherwise`.
+    function grids.turn(step, otherwise)
+        local space = teamSpace()
+        if not space then return hl.dispatch(otherwise) end
+        local team = teams.named(space.teams, space.view.team)
+        if team and teams.turn(team, space.view, step) then show(space) end
+    end
+
+    local hasSheet = false
+
+    --- Super was pressed or let go. Hyprland gives keys no scrolling of a touchpad, so in the teams view a
+    --- clear sheet of Aether's shell takes it while Super is held (TeamScroll.qml), and calls `scroll`.
+    function grids.hold(isHeld)
+        local isWanted = isHeld and teamSpace() ~= nil
+        if isWanted == hasSheet then return end
+        hasSheet = isWanted
+        hl.dispatch(hl.dsp.global(isWanted and "aether:team-scroll" or "aether:team-scroll-end"))
+    end
+
+    --- Scrolling up or down turns the members; over the lead of another team it first selects that team.
+    --- `isSideways`: it goes to the next team. Outside the teams view it does `otherwise`, if there is one.
+    function grids.scroll(step, isSideways, otherwise)
+        local space, pointer = teamSpace(), hl.get_cursor_pos()
+        local over
+        if space and pointer then
+            local spot = { x = pointer.x, y = pointer.y, w = 2, h = 2 }
+            for id, box in pairs(space.places) do
+                if overlaps(box, spot) then over = id end
+            end
+        end
+        if not over then return otherwise and hl.dispatch(otherwise) end
+        if isSideways then return selectTeam(space, step) end
+        local team, number = teams.find(space.teams, over)
+        if number > 0 or team.name == space.view.team then return grids.turn(step) end
+        space.view.team = team.name
+        show(space)
+    end
+
+    -- A window selected some other way, by a click or with Alt+Tab, brings its team into view. A window
+    -- whose title names another team moves there.
+    local isFollowing = false
+    local function followLater()
+        if choice ~= "teams" or isFollowing then return end
+        isFollowing = true
+        hl.timer(function()
+            isFollowing = false
+            local id, space = find()
+            if not id or not space.teams then return end
+            local team, number = teams.find(space.teams, id)
+            if team.name == space.view.team and not space.hidden[id] then return end
+            space.view.team = team.name
+            if number > 0 then space.view.shown[team.name] = id end
+            refresh()
+        end, { timeout = 30, type = "oneshot" })
+    end
+    hl.on("window.active", followLater)
+    hl.on("window.title", function(window)
+        if choice ~= "teams" or not window then return end
+        for _, space in pairs(spaces) do
+            if space.places[window.address] then
+                local team, number = nil, nil
+                if space.teams then team, number = teams.find(space.teams, window.address) end
+                local _, name, isLead = teams.parse(window.title or "")
+                local isSame = (team and team.name or "") == (name or "")
+                    and (not isLead or team.isLed)
+                    and (isLead or not team or number > 0 or not team.isLed)
+                if not isSame then hl.timer(refresh, { timeout = 30, type = "oneshot" }) end
+            end
+        end
+    end)
 
     --- The border of locked windows: gold, and from the active colour to gold for the one in use.
     function grids.paint(colours)

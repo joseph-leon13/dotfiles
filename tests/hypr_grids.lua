@@ -9,6 +9,7 @@ local statePath, loginPath = os.tmpname(), os.tmpname()
 ---- HYPRLAND'S PART ----
 
 local windows, providers, events, layout, active, sent = {}, {}, {}, "dwindle", nil, {}
+local pointer = { x = 0, y = 0 }
 
 local function open(title, space)
     local window = { title = title, mapped = true, floating = false, tags = {}, workspace = { id = space or 1 } }
@@ -44,6 +45,8 @@ end
 hl = {
     dsp = {
         layout = dispatcher("layout"),
+        global = dispatcher("global"),
+        focus = dispatcher("focus"),
         window = { tag = dispatcher("tag"), move = dispatcher("move"), resize = dispatcher("resize") },
     },
     layout = { register = function(name, provider) providers[name] = provider end },
@@ -58,6 +61,8 @@ hl = {
             providers[layout:match("^lua:(.*)")].layout_msg(context(), action.options)
         elseif action.name == "tag" then
             by(action.options.window).tags = action.options.tag:sub(1, 1) == "+" and { "locked" } or {}
+        elseif action.name == "focus" and action.options.window then
+            active = by(action.options.window)
         end
     end,
     exec_cmd = function() sent[#sent + 1] = "notice" end,
@@ -67,6 +72,7 @@ hl = {
     get_window = by,
     get_windows = function() return windows end,
     get_active_window = function() return active end,
+    get_cursor_pos = function() return pointer end,
     get_active_workspace = function() return { id = 1 } end,
     get_monitors = function() return { 1 } end,
 }
@@ -256,6 +262,138 @@ events["window.close"]()
 local lines = 0
 for _ in io.lines(loginPath) do lines = lines + 1 end
 assert(lines <= 1, "closed windows are forgotten")
+
+---- THE TEAMS VIEW ----
+
+windows = {}
+events["window.close"]()
+grids.choose("teams")
+local seats = {}
+for _, title in ipairs({
+    "lead-a | A | lead", "a1 | A", "a2 | A", "a3 | A", "lead-b | B team | lead", "b1 | B team", "alone", "c1 | C", "c2 | C",
+}) do
+    seats[title:match("^%S+")] = open(title)
+end
+draw()
+local function isSeen(window) return window.box.y < 1440 end
+local function seen(expected, what)
+    local tops, below = {}, {}
+    for _, window in ipairs(windows) do
+        if isSeen(window) then
+            local row = window.box.y < 41 and tops or below
+            row[#row + 1] = window
+        end
+    end
+    table.sort(tops, function(m, n) return m.box.x < n.box.x end)
+    local names = {}
+    for i, window in ipairs(tops) do
+        names[i] = window.title:match("^%S+")
+        assert(math.abs(window.box.w - SCREEN.w / #tops) < 1 and math.abs(window.box.x - (i - 1) * window.box.w) < 1, what)
+    end
+    assert(#below <= 1 and (not below[1] or math.abs(below[1].box.w - SCREEN.w) < 1), what .. ": one window below")
+    local got = table.concat(names, " ") .. " / " .. (below[1] and below[1].title:match("^%S+") or "")
+    assert(got == expected, what .. ": " .. got)
+end
+local ALL = "lead-a lead-b c1 alone / "
+seen(ALL .. "a1", "leads on top, one member below")
+
+-- Turning shows the members one after the other and goes round; sizes stay.
+local size = place(seats["a1"]):match("(%S+ %S+)$")
+active = seats["a1"]
+grids.turn(1)
+seen(ALL .. "a2", "one step")
+assert(active == seats["a2"], "typing goes to the visible one")
+assert(place(seats["a2"]):match("(%S+ %S+)$") == size and place(seats["a1"]):match("(%S+ %S+)$") == size, "sizes stay")
+active = seats["lead-a"]
+grids.turn(1)
+grids.turn(1)
+seen(ALL .. "a1", "around")
+grids.turn(-1)
+seen(ALL .. "a3", "backwards")
+assert(active == seats["lead-a"], "typing stays with the lead")
+
+-- Scrolling: over another lead it first shows that team, sideways it goes to the next one.
+pointer = { x = seats["lead-a"].box.x + 50, y = 500 }
+grids.scroll(1)
+seen(ALL .. "a1", "over its lead")
+pointer = { x = seats["c1"].box.x + 50, y = 500 }
+grids.scroll(1)
+seen(ALL .. "c2", "over another lead")
+pointer = { x = 50, y = 1300 }
+active = seats["c2"]
+grids.scroll(-1, true)
+seen(ALL .. "b1", "sideways")
+assert(active == seats["b1"], "typing goes along")
+grids.scroll(-1, true)
+grids.scroll(-1, true)
+seen(ALL .. "a1", "the first team is the end")
+pointer = { x = -50, y = 5 }
+grids.scroll(1, false, { name = "workspace", options = {} })
+assert(sent[#sent] == "workspace", "outside the view it does its usual work")
+grids.scroll(1, true)
+
+-- The arrow keys.
+active = seats["a1"]
+grids.select("up")
+assert(active == seats["lead-a"])
+grids.select("right")
+assert(active == seats["lead-b"])
+grids.select("down")
+assert(active == seats["b1"])
+grids.select("right")
+grids.select("right")
+assert(active == seats["alone"], "without a member its top window")
+seen(ALL, "nobody below")
+
+-- Selected some other way, a hidden one comes into view; a new title moves a window to its team.
+active = seats["a3"]
+events["window.active"](active)
+seen(ALL .. "a3", "followed")
+seats["alone"].title = "alone | B team"
+events["window.title"](seats["alone"])
+seen("lead-a lead-b c1 / a3", "a new team")
+
+-- Left and right move the whole team. Nothing is locked or resized here.
+grids.move("right")
+seen("lead-b lead-a c1 / a3", "moved")
+local unchanged = place(active)
+grids.move("down")
+grids.lock()
+grids.resize(40, 40)
+grids.enlarge()
+assert(not isLocked(active) and place(active) == unchanged)
+grids.tidy()
+seen("lead-a lead-b c1 / a3", "sorted by team")
+
+-- More leads than fit scroll sideways, and only when needed.
+for i = 1, 5 do
+    open("lead" .. i .. " | T" .. i .. " | lead")
+    open("one" .. i .. " | T" .. i)
+end
+draw()
+seen("lead-a lead-b c1 lead1 lead2 lead3 / a3", "six fit")
+pointer = { x = 50, y = 1300 }
+for _ = 1, 5 do grids.scroll(1, true) end
+seen("lead-a lead-b c1 lead1 lead2 lead3 / one3", "not needed yet")
+grids.scroll(1, true)
+seen("lead-b c1 lead1 lead2 lead3 lead4 / one4", "scrolled by one")
+for _ = 1, 3 do grids.scroll(1, true) end
+seen("c1 lead1 lead2 lead3 lead4 lead5 / one5", "the end")
+grids.scroll(-1, true)
+seen("c1 lead1 lead2 lead3 lead4 lead5 / one4", "back, still on the screen")
+active = seats["lead-a"]
+events["window.active"](active)
+seen("lead-a lead-b c1 lead1 lead2 lead3 / a3", "a lead off the screen that is selected")
+-- A lead alone, then no team at all: an even grid.
+windows = {}
+events["window.close"]()
+open("only | X | lead")
+draw()
+check(true, "a lead alone")
+windows[1].title = "only"
+open("more")
+draw()
+check(true, "no teams")
 
 os.remove(statePath)
 os.remove(loginPath)
