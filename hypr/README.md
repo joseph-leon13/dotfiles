@@ -77,7 +77,8 @@ member of the selected team. Super+scroll (a wheel or two fingers) or Super+Tab 
 Scrolling sideways (with Shift on a wheel) or Super+left/right selects another team; when there are more
 leads than fit, their row scrolls along. Super+up/down goes between lead and member, and Super+Shift+left/right
 moves a team. The team comes from the window title: `codex-3 | Room memory`,
-`builders-native | Room memory | lead`. Windows without a team come last; without any team it is an even grid.
+`builders-native | Room memory | lead`. The lead of the seat below has the same bright border as the window in use.
+Windows without a team come last; without any team it is an even grid.
 For windows whose title names no team, `~/.local/state/hypr/teams` can: the same form, one window a line. It is
 read when the view is chosen, and at a reload.
 

@@ -60,7 +60,13 @@ hl = {
         if action.name == "layout" and layout ~= "dwindle" then
             providers[layout:match("^lua:(.*)")].layout_msg(context(), action.options)
         elseif action.name == "tag" then
-            by(action.options.window).tags = action.options.tag:sub(1, 1) == "+" and { "locked" } or {}
+            local sign, tag = action.options.tag:match("^([+-])(.+)$")
+            local kept = {}
+            for _, other in ipairs(by(action.options.window).tags) do
+                if other ~= tag then kept[#kept + 1] = other end
+            end
+            if sign == "+" then kept[#kept + 1] = tag end
+            by(action.options.window).tags = kept
         elseif action.name == "focus" and action.options.window then
             active = by(action.options.window)
         end
@@ -293,6 +299,14 @@ local function seen(expected, what)
     assert(#below <= 1 and (not below[1] or math.abs(below[1].box.w - SCREEN.w) < 1), what .. ": one window below")
     local got = table.concat(names, " ") .. " / " .. (below[1] and below[1].title:match("^%S+") or "")
     assert(got == expected, what .. ": " .. got)
+    -- Only the lead of the one below is marked. Titles that name no team are left out.
+    local team = below[1] and below[1].title:match("| (%S+)")
+    for _, window in ipairs(windows) do
+        if team and window.title:find("|", 1, true) then
+            local isIts = window.box.y < 41 and window.title:match("| (%S+)") == team
+            assert((window.tags[1] == "leading") == isIts, what .. ": the marked lead, " .. window.title)
+        end
+    end
 end
 local ALL = "lead-a lead-b c1 alone / "
 seen(ALL .. "a1", "leads on top, one member below")

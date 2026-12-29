@@ -286,20 +286,25 @@ local function start(options)
         hl.exec_cmd("notify-send -e -a Windows 'Window grid' '" .. text .. "'")
     end
 
-    -- The tag gives a locked window its border, and tells the bar which ones are locked.
+    -- Tags give windows their borders: the locked ones, which the bar also finds by it, and in the teams
+    -- view the lead whose member is below.
     local function mark()
-        local isLocked = {}
+        local wanted = { locked = {}, leading = {} }
         for _, space in pairs(spaces) do
-            for id in pairs(space.locked) do isLocked[id] = true end
+            for id in pairs(space.locked) do wanted.locked[id] = true end
+            local team = choice == "teams" and space.teams and teams.named(space.teams, space.view.team)
+            if team and #team.members > 0 then wanted.leading[team.lead] = true end
         end
         for _, window in ipairs(hl.get_windows()) do
             local tags = type(window.tags) == "table" and window.tags or { window.tags }
-            local isMarked = indexOf(tags, "locked") ~= nil
-            if isMarked ~= (isLocked[window.address] or false) then
-                hl.dispatch(hl.dsp.window.tag({
-                    tag = (isMarked and "-" or "+") .. "locked",
-                    window = "address:" .. window.address,
-                }))
+            for tag, ids in pairs(wanted) do
+                local isMarked = indexOf(tags, tag) ~= nil
+                if isMarked ~= (ids[window.address] or false) then
+                    hl.dispatch(hl.dsp.window.tag({
+                        tag = (isMarked and "-" or "+") .. tag,
+                        window = "address:" .. window.address,
+                    }))
+                end
             end
         end
     end
@@ -715,13 +720,20 @@ local function start(options)
         end
     end)
 
-    --- The border of locked windows: gold, and from the active colour to gold for the one in use.
+    --- The border of locked windows: gold, and from the active colour to gold for the one in use. The lead
+    --- of the member below looks like the window in use.
     function grids.paint(colours)
         local gold, active = colours.locked or "rgba(e5c07bff)", colours.active or "rgba(22e3eeff)"
         hl.window_rule({
             name = "locked-windows",
             match = { tag = "locked" },
             border_color = active .. " " .. gold .. " 45deg " .. gold .. " " .. gold .. " 0deg",
+        })
+        hl.window_rule({
+            name = "grid-leading",
+            match = { tag = "leading" },
+            border_color = active .. " " .. active,
+            no_dim = true,
         })
     end
 
