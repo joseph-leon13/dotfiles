@@ -416,6 +416,79 @@ active = windows[4]
 events["window.active"](active)
 seen("boss other no / m2", "the title wins")
 
+-- The view with the whole team below: all members side by side, in two rows when they would get too narrow.
+windows = {}
+events["window.close"]()
+seats = {}
+for _, title in ipairs({ "lead-a | A | lead", "a1 | A", "a2 | A", "a3 | A", "lead-b | B | lead", "b1 | B", "lead-c | C | lead" }) do
+    seats[title:match("^%S+")] = open(title)
+end
+active = seats["a1"]
+grids.choose("whole-team")
+draw()
+local function whole(expected, what)
+    local below, tops, covered = {}, 0, 0
+    for _, window in ipairs(windows) do
+        if isSeen(window) and window.box.y < 41 then
+            tops = tops + 1
+        elseif isSeen(window) then
+            below[#below + 1] = window
+            covered = covered + window.box.w * window.box.h
+        end
+    end
+    table.sort(below, function(m, n) return m.box.y * 10000 + m.box.x < n.box.y * 10000 + n.box.x end)
+    local names = {}
+    for i, window in ipairs(below) do names[i] = window.title:match("^%S+") end
+    local got = tops .. " / " .. table.concat(names, " ")
+    assert(got == expected, what .. ": " .. got)
+    assert(#below == 0 or math.abs(covered - SCREEN.w * SCREEN.h / 2) < 10, what .. ": they fill the lower half")
+    return below
+end
+whole("3 / a1 a2 a3", "all members of the team")
+assert(seats["lead-a"].tags[1] == "leading" and not seats["lead-b"].tags[1], "their lead is marked")
+grids.turn(1)
+whole("3 / a1 a2 a3", "turning moves nothing")
+assert(active == seats["a2"], "but goes to the next one")
+active = seats["a3"]
+events["window.active"](active)
+grids.turn(1)
+assert(active == seats["a1"], "from the one that was clicked, and around")
+grids.select("right")
+assert(active == seats["a2"], "the arrow goes to the member beside")
+grids.select("up")
+assert(active == seats["lead-a"], "up to its own lead, whoever is above")
+active = seats["a3"]
+grids.select("right")
+assert(active == seats["b1"], "from the last one to the next team")
+whole("3 / b1", "another team")
+pointer = { x = 50, y = 1300 }
+grids.scroll(1, true)
+whole("3 / ", "a lead without members")
+assert(active == seats["lead-c"], "typing goes to it")
+grids.scroll(1, false, { name = "workspace", options = {} })
+whole("3 / ", "below it nothing turns")
+assert(sent[#sent] ~= "workspace", "and the workspace stays")
+grids.scroll(-1, true)
+whole("3 / b1", "back from a lead without members")
+assert(active == seats["b1"], "and typing goes to the member")
+grids.scroll(-1, true)
+for i = 4, 7 do seats["a" .. i] = open("a" .. i .. " | A") end
+draw()
+local below = whole("3 / a1 a2 a3 a4 a5 a6 a7", "two rows")
+assert(below[4].box.y == below[1].box.y and below[5].box.y > below[1].box.y, "four above, three under them")
+active = seats["a1"]
+events["window.active"](active)
+grids.select("down")
+assert(active == seats["a5"], "down to the second row")
+grids.lock()
+assert(not isLocked(active), "nothing is locked here")
+grids.choose("teams")
+seen("lead-a lead-b lead-c / a5", "back to one member, the one in use")
+grids.choose("normal")
+active = seats["b1"]
+grids.choose("teams")
+seen("lead-a lead-b lead-c / b1", "the window in use is never a hidden one")
+
 -- A lead alone, then no team at all: an even grid.
 windows = {}
 events["window.close"]()

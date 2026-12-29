@@ -1,9 +1,10 @@
--- The teams view of grids.lua, as plain arithmetic: the leads stand side by side on top, and below them is
--- one window, a member of the selected team. Khimaira writes the team into the window title:
--- "codex-3 | Room memory", and "builders-native | Room memory | lead" for the one who leads it.
+-- The teams views of grids.lua, as plain arithmetic: the leads stand side by side on top, and below them is
+-- one window, a member of the selected team, or in the other view all of its members. Khimaira writes the
+-- team into the window title: "codex-3 | Room memory", and "builders-native | Room memory | lead" for
+-- the one who leads it.
 -- Test: tests/hypr_grids.lua.
 
-local COLUMN = 560 -- leads are at least this wide; more than fit scroll sideways
+local COLUMN = 560 -- windows side by side are at least this wide; more leads than fit scroll sideways
 local LEADS = 0.5 -- their part of the height
 
 --- The name, the team (nil without one) and whether it leads the team.
@@ -69,8 +70,23 @@ end
 --- The member of this team that is seen when the team is selected; nil when it has none.
 local function seat(team, view) return team.members[numberOf(team, view)] end
 
+--- Where member number `i` of `count` stands when all are seen: side by side, in more rows when they would get
+--- too narrow. The upper rows take the odd ones.
+local function part(box, count, i)
+    local rows = math.ceil(count / math.max(1, math.floor(box.w / COLUMN)))
+    local least, more = count // rows, count % rows
+    local row = 0
+    while i > least + (row < more and 1 or 0) do
+        i = i - least - (row < more and 1 or 0)
+        row = row + 1
+    end
+    local w, h = box.w / (least + (row < more and 1 or 0)), box.h / rows
+    return { x = box.x + (i - 1) * w, y = box.y + row * h, w = w, h = h }
+end
+
 --- The place of every window, and the hidden ones, which wait below the screen in the size they have when
---- seen. `view`: the selected `team`, by team the member `shown`, and the `first` lead on the screen.
+--- seen. `view`: the selected `team`, by team the member `shown`, the `first` lead on the screen, and whether
+--- all members are seen (`isWhole`) or the shown one.
 local function places(area, list, view)
     local at, hidden = {}, {}
     local columns = math.max(1, math.min(#list, math.floor(area.w / COLUMN)))
@@ -93,14 +109,17 @@ local function places(area, list, view)
         local column = number - view.first
         local isSeen = column >= 0 and column < columns
         put(team.lead, area.x + (isSeen and column or 0) * width, area.y, width, height, isSeen)
-        for _, id in ipairs(team.members) do
-            put(id, area.x, area.y + height, area.w, area.h - height, number == selected and id == seat(team, view))
+        local below = { x = area.x, y = area.y + height, w = area.w, h = area.h - height }
+        for i, id in ipairs(team.members) do
+            local box = view.isWhole and part(below, #team.members, i) or below
+            local isShown = number == selected and (view.isWhole or id == seat(team, view))
+            put(id, box.x, box.y, box.w, box.h, isShown)
         end
     end
     return at, hidden
 end
 
---- Shows another member of this team; the last is followed by the first.
+--- Goes to another member of this team; the last is followed by the first.
 local function turn(team, view, step)
     if #team.members < 2 then return end
     view.shown[team.name] = team.members[(numberOf(team, view) - 1 + step) % #team.members + 1]

@@ -72,13 +72,15 @@ grid, a grid with one larger window, one tall window beside a grid, or columns. 
 default. Locked windows have a gold border and keep their place while the others share the rest. The
 grid is kept in `~/.local/state/hypr/grid`; locks last until logout. Test: `lua tests/hypr_grids.lua`.
 
-**Teams** (`teams.lua`, one of the grids): the team leads side by side on top, and below them one window, a
+**Teams** and **Whole team** (`teams.lua`, two of the grids): the team leads side by side on top, and below them one window, a
 member of the selected team. Super+scroll (a wheel or two fingers) or Super+Tab shows its next member.
 Scrolling sideways (with Shift on a wheel) or Super+left/right selects another team; when there are more
 leads than fit, their row scrolls along. Super+up/down goes between lead and member, and Super+Shift+left/right
 moves a team. The team comes from the window title: `codex-3 | Room memory`,
 `builders-native | Room memory | lead`. The lead of the seat below has the same bright border as the window in use.
 Windows without a team come last; without any team it is an even grid.
+**Whole team** shows all members below instead of one, in more rows when they would get narrower than 560
+pixels. There Super+scroll and Super+Tab go to the next member, and Super+arrows first to the member beside.
 For windows whose title names no team, `~/.local/state/hypr/teams` can: the same form, one window a line. It is
 read when the view is chosen, and at a reload.
 

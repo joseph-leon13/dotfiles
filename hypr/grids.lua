@@ -3,13 +3,15 @@
 -- use the functions below; from outside it is `hyprctl eval 'grids.choose("big")'`.
 -- The first window of a workspace is its large one. Locked windows keep their place, the others share
 -- what is left. "normal" is Hyprland's own tiling, where nothing can be locked. "teams" has the team
--- leads on top and one member below (teams.lua); it sets all places itself, so nothing is locked there either.
+-- leads on top and one member below, "whole-team" all members of that team (teams.lua); both set all places
+-- themselves, so nothing is locked there either.
 -- Test: tests/hypr_grids.lua.
 
 local folder = debug.getinfo(1, "S").source:match("^@(.*/)") or ""
 local teams = dofile(folder .. "teams.lua")
 
-local GRIDS = { "normal", "even", "big", "side", "columns", "teams" }
+local GRIDS = { "normal", "even", "big", "side", "columns", "teams", "whole-team" }
+local TEAM_VIEWS = { teams = true, ["whole-team"] = true }
 local CELL_ASPECT = 2 -- a cell is about twice as wide as it is high
 local COLUMN = 500 -- columns narrower than this wrap
 local SMALLEST = { w = 200, h = 120 } -- nothing gets smaller by hand, and less free space stays empty
@@ -292,7 +294,7 @@ local function start(options)
         local wanted = { locked = {}, leading = {} }
         for _, space in pairs(spaces) do
             for id in pairs(space.locked) do wanted.locked[id] = true end
-            local team = choice == "teams" and space.teams and teams.named(space.teams, space.view.team)
+            local team = TEAM_VIEWS[choice] and space.teams and teams.named(space.teams, space.view.team)
             if team and #team.members > 0 then wanted.leading[team.lead] = true end
         end
         for _, window in ipairs(hl.get_windows()) do
@@ -409,7 +411,8 @@ local function start(options)
         end
         space.order, space.seen = all, now
         space.area = { x = ctx.area.x, y = ctx.area.y, w = ctx.area.w, h = ctx.area.h }
-        space.teams = grid == "teams" and teams.group(order, function(id)
+        space.view.isWhole = grid == "whole-team"
+        space.teams = TEAM_VIEWS[grid] and teams.group(order, function(id)
             return captionOf(byId[id].window)
         end) or nil
         if space.teams then
@@ -460,7 +463,9 @@ local function start(options)
         if space and space.places[window.address] then return window.address, space, window end
     end
 
-    local function hasLocks() return choice ~= "normal" and choice ~= "teams" end
+    local followLater -- see the teams views
+
+    local function hasLocks() return choice ~= "normal" and not TEAM_VIEWS[choice] end
 
     function grids.choose(grid)
         if not indexOf(GRIDS, grid) then return end
@@ -473,11 +478,12 @@ local function start(options)
         hl.config({ general = { layout = grids.layout() } })
         mark()
         saveLogin()
+        followLater()
     end
 
     --- Locks a window where it is, or lets it go.
     function grids.lock(address)
-        if choice == "teams" then return notice("The teams view keeps every lead in place by itself.") end
+        if TEAM_VIEWS[choice] then return notice("The teams view keeps every lead in place by itself.") end
         if choice == "normal" then return notice("Choose a grid first. Normal tiles cannot be locked.") end
         local id, space = find(address)
         if not id then return notice("Only a tiled window can be locked.") end
@@ -503,7 +509,7 @@ local function start(options)
             local name = title:match("^.*·%s*(.+)$") or title
             local _, team = teams.parse(captionOf(window))
             local first = title == large and "0" or "1"
-            if choice == "teams" then first = (team or ""):lower() end
+            if TEAM_VIEWS[choice] then first = (team or ""):lower() end
             key[id] = string.format("%s\0%s\0%s\0%04d", first, name:lower(), title, i)
         end
         table.sort(space.order, function(a, b) return key[a] < key[b] end)
@@ -587,7 +593,7 @@ local function start(options)
         refresh()
     end
 
-    ---- THE TEAMS VIEW ----
+    ---- THE TEAMS VIEWS ----
 
     local function focus(id) hl.dispatch(hl.dsp.focus({ window = "address:" .. id })) end
 
@@ -595,7 +601,7 @@ local function start(options)
     local function teamSpace()
         local workspace = hl.get_active_workspace()
         local space = workspace and spaces[tostring(workspace.id)]
-        if choice == "teams" and space and space.teams then return space end
+        if TEAM_VIEWS[choice] and space and space.teams then return space end
     end
 
     -- What is typed must never go to a window that just left the screen: the one now in its row gets it.
@@ -632,16 +638,19 @@ local function start(options)
     end
 
     --- Selects the window beside the active one: left and right another team, up the lead, down the member.
+    --- Where all members are seen, first the member on that side.
     function grids.select(direction)
         local id, space = find()
         if not id or not space.teams then return hl.dispatch(hl.dsp.focus({ direction = direction })) end
+        local team, number = teams.find(space.teams, id)
+        local beside = space.view.isWhole and number > 0 and neighbour(space.places, id, direction, {})
+        if beside and indexOf(team.members, beside) then return focus(beside) end
         if direction == "left" or direction == "right" then
             if not selectTeam(space, direction == "left" and -1 or 1) and #hl.get_monitors() > 1 then
                 hl.dispatch(hl.dsp.focus({ direction = direction }))
             end
             return
         end
-        local team = teams.find(space.teams, id)
         local other = direction == "up" and team.lead or teams.seat(team, space.view)
         if other and other ~= id then focus(other) end
     end
@@ -671,15 +680,18 @@ local function start(options)
     --- `isSideways`: it goes to the next team. Outside the teams view it does `otherwise`, if there is one.
     function grids.scroll(step, isSideways, otherwise)
         local space, pointer = teamSpace(), hl.get_cursor_pos()
-        local over
+        local over, isInside
         if space and pointer then
             local spot = { x = pointer.x, y = pointer.y, w = 2, h = 2 }
+            isInside = overlaps(space.area, spot)
             for id, box in pairs(space.places) do
                 if overlaps(box, spot) then over = id end
             end
         end
-        if not over then return otherwise and hl.dispatch(otherwise) end
-        local team, number = teams.find(space.teams, over)
+        if not over and not isInside then return otherwise and hl.dispatch(otherwise) end
+        -- Below a lead without members is no window: there it is as over a member of that team.
+        local team, number = teams.named(space.teams, space.view.team), 1
+        if over then team, number = teams.find(space.teams, over) end
         if isSideways then return selectTeam(space, step, number > 0) end
         if number > 0 or team.name == space.view.team then return grids.turn(step) end
         space.view.team = team.name
@@ -690,23 +702,23 @@ local function start(options)
     -- A window selected some other way, by a click or with Alt+Tab, brings its team into view. A window
     -- whose title names another team moves there.
     local isFollowing = false
-    local function followLater()
-        if choice ~= "teams" or isFollowing then return end
+    function followLater()
+        if not TEAM_VIEWS[choice] or isFollowing then return end
         isFollowing = true
         hl.timer(function()
             isFollowing = false
             local id, space = find()
             if not id or not space.teams then return end
             local team, number = teams.find(space.teams, id)
+            if number > 0 then space.view.shown[team.name] = id end
             if team.name == space.view.team and not space.hidden[id] then return end
             space.view.team = team.name
-            if number > 0 then space.view.shown[team.name] = id end
             refresh()
         end, { timeout = 30, type = "oneshot" })
     end
     hl.on("window.active", followLater)
     hl.on("window.title", function(window)
-        if choice ~= "teams" or not window then return end
+        if not TEAM_VIEWS[choice] or not window then return end
         for _, space in pairs(spaces) do
             if space.places[window.address] then
                 local team, number = nil, nil
