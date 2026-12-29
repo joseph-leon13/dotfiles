@@ -603,8 +603,17 @@ local function start(options)
         focus(number > 0 and teams.seat(selected, space.view) or selected.lead)
     end
 
+    -- The member below gets the typing, and with the pointer moved onto it also the plain wheel: Hyprland
+    -- otherwise keeps sending that to the window that was there before.
+    local function focusSeat(space)
+        local id = teams.seat(teams.named(space.teams, space.view.team), space.view)
+        if id then focus(id) end
+        return id
+    end
+
     --- Selects the team left or right of the selected one. The leads scroll when it is off the screen.
-    local function selectTeam(space, step)
+    --- `isBelow`: its member gets the typing, else it stays in the row it was in.
+    local function selectTeam(space, step, isBelow)
         local _, at = teams.named(space.teams, space.view.team)
         local team = at and space.teams[at + step]
         if not team then return end
@@ -612,6 +621,7 @@ local function start(options)
         local from, number = teams.find(space.teams, active and active.address)
         space.view.team = team.name
         show(space)
+        if isBelow and focusSeat(space) then return true end
         if from then focus(number > 0 and teams.seat(team, space.view) or team.lead) end
         return true
     end
@@ -631,12 +641,14 @@ local function start(options)
         if other and other ~= id then focus(other) end
     end
 
-    --- Shows the next or previous member of the selected team. Outside the teams view it does `otherwise`.
+    --- Shows the next or previous member of the selected team, and types there. Outside the teams view it does `otherwise`.
     function grids.turn(step, otherwise)
         local space = teamSpace()
         if not space then return hl.dispatch(otherwise) end
         local team = teams.named(space.teams, space.view.team)
-        if team and teams.turn(team, space.view, step) then show(space) end
+        if not team then return end
+        if teams.turn(team, space.view, step) then refresh() end
+        focusSeat(space)
     end
 
     local hasSheet = false
@@ -662,11 +674,12 @@ local function start(options)
             end
         end
         if not over then return otherwise and hl.dispatch(otherwise) end
-        if isSideways then return selectTeam(space, step) end
         local team, number = teams.find(space.teams, over)
+        if isSideways then return selectTeam(space, step, number > 0) end
         if number > 0 or team.name == space.view.team then return grids.turn(step) end
         space.view.team = team.name
-        show(space)
+        refresh()
+        focusSeat(space)
     end
 
     -- A window selected some other way, by a click or with Alt+Tab, brings its team into view. A window

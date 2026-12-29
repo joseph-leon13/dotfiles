@@ -310,7 +310,7 @@ grids.turn(1)
 seen(ALL .. "a1", "around")
 grids.turn(-1)
 seen(ALL .. "a3", "backwards")
-assert(active == seats["lead-a"], "typing stays with the lead")
+assert(active == seats["a3"], "typing goes from the lead to the one it turned to")
 
 -- Scrolling: over another lead it first shows that team, sideways it goes to the next one.
 pointer = { x = seats["lead-a"].box.x + 50, y = 500 }
@@ -319,11 +319,16 @@ seen(ALL .. "a1", "over its lead")
 pointer = { x = seats["c1"].box.x + 50, y = 500 }
 grids.scroll(1)
 seen(ALL .. "c2", "over another lead")
+assert(active == seats["c2"], "typing goes to its member")
 pointer = { x = 50, y = 1300 }
 active = seats["c2"]
 grids.scroll(-1, true)
 seen(ALL .. "b1", "sideways")
 assert(active == seats["b1"], "typing goes along")
+active = seats["lead-b"]
+grids.scroll(1, true)
+assert(active == seats["c2"], "scrolled below, typing goes below")
+grids.scroll(-1, true)
 grids.scroll(-1, true)
 grids.scroll(-1, true)
 seen(ALL .. "a1", "the first team is the end")
