@@ -4,7 +4,7 @@ local file = arg[1] or folder .. "/../hypr/grids.lua"
 local module = dofile(file)
 
 local SCREEN = { x = 0, y = 40, w = 3440, h = 1400 }
-local statePath, loginPath = os.tmpname(), os.tmpname()
+local statePath, loginPath, teamsPath = os.tmpname(), os.tmpname(), os.tmpname()
 
 ---- HYPRLAND'S PART ----
 
@@ -104,7 +104,7 @@ local function place(window)
 end
 local function isLocked(window) return window.tags[1] == "locked" end
 local function start()
-    return module.start({ choicePath = statePath, loginPath = loginPath, colours = {} })
+    return module.start({ choicePath = statePath, loginPath = loginPath, teamsPath = teamsPath, colours = {} })
 end
 
 local grids = start()
@@ -384,6 +384,19 @@ seen("c1 lead1 lead2 lead3 lead4 lead5 / one4", "back, still on the screen")
 active = seats["lead-a"]
 events["window.active"](active)
 seen("lead-a lead-b c1 lead1 lead2 lead3 / a3", "a lead off the screen that is selected")
+-- Teams from the list, for titles that name none. The title itself wins.
+windows = {}
+events["window.close"]()
+local list = io.open(teamsPath, "w")
+list:write("m1 | One\nboss | One | lead\nm2 | One\nother | Two | lead\nno team\n\n")
+list:close()
+for _, title in ipairs({ "m1", "other", "boss", "m2 | Two", "no team" }) do open(title) end
+grids.choose("teams")
+seen("boss other no / m1", "teams from the list")
+active = windows[4]
+events["window.active"](active)
+seen("boss other no / m2", "the title wins")
+
 -- A lead alone, then no team at all: an even grid.
 windows = {}
 events["window.close"]()
@@ -397,4 +410,5 @@ check(true, "no teams")
 
 os.remove(statePath)
 os.remove(loginPath)
+os.remove(teamsPath)
 print("ok")

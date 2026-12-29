@@ -65,6 +65,7 @@ grids = dofile(hyprDir .. "/grids.lua").start({
     choicePath = home .. "/.local/state/hypr/grid",
     loginPath  = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/hypr/"
         .. (os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or "none") .. "/grid",
+    teamsPath  = home .. "/.local/state/hypr/teams",
     colours    = theme,
 })
 

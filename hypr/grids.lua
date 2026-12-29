@@ -230,11 +230,27 @@ local function writeLines(path, lines)
 end
 
 --- options: choicePath (kept: the grid and the large window's title), loginPath (until logout: order
---- and locks, so that a reload keeps them), colours (active and locked).
+--- and locks, so that a reload keeps them), teamsPath (teams of windows whose title names none, written
+--- like such a title, one a line), colours (active and locked).
 local function start(options)
     local kept = readLines(options.choicePath)
     local choice = indexOf(GRIDS, kept[1]) and kept[1] or "normal"
     local large = kept[2] or ""
+
+    -- What a window is called in the teams view. A team in the title itself always wins.
+    local listed = {}
+    local function readTeams()
+        listed = {}
+        for _, line in ipairs(options.teamsPath and readLines(options.teamsPath) or {}) do
+            local name, team = teams.parse(line)
+            if team then listed[name] = line end
+        end
+    end
+    readTeams()
+    local function captionOf(window)
+        local title = window and window.title or ""
+        return listed[title] or title
+    end
 
     -- By workspace id: `order` as shown, `seen` as Hyprland last listed them, `locked` parts of the
     -- area, `places` as last given. All by window address. In the teams view also its `teams`, the
@@ -389,8 +405,7 @@ local function start(options)
         space.order, space.seen = all, now
         space.area = { x = ctx.area.x, y = ctx.area.y, w = ctx.area.w, h = ctx.area.h }
         space.teams = grid == "teams" and teams.group(order, function(id)
-            local window = byId[id].window
-            return window and window.title or ""
+            return captionOf(byId[id].window)
         end) or nil
         if space.teams then
             space.places, space.hidden = teams.places(space.area, space.teams, space.view)
@@ -445,6 +460,7 @@ local function start(options)
     function grids.choose(grid)
         if not indexOf(GRIDS, grid) then return end
         choice = grid
+        readTeams()
         if not hasLocks() then
             for _, space in pairs(spaces) do space.locked = {} end
         end
@@ -480,7 +496,7 @@ local function start(options)
             local window = hl.get_window("address:" .. id)
             local title = window and window.title or ""
             local name = title:match("^.*·%s*(.+)$") or title
-            local _, team = teams.parse(title)
+            local _, team = teams.parse(captionOf(window))
             local first = title == large and "0" or "1"
             if choice == "teams" then first = (team or ""):lower() end
             key[id] = string.format("%s\0%s\0%s\0%04d", first, name:lower(), title, i)
@@ -677,7 +693,7 @@ local function start(options)
             if space.places[window.address] then
                 local team, number = nil, nil
                 if space.teams then team, number = teams.find(space.teams, window.address) end
-                local _, name, isLead = teams.parse(window.title or "")
+                local _, name, isLead = teams.parse(captionOf(window))
                 local isSame = (team and team.name or "") == (name or "")
                     and (not isLead or team.isLed)
                     and (isLead or not team or number > 0 or not team.isLed)

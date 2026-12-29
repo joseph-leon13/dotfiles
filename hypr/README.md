@@ -78,6 +78,8 @@ Scrolling sideways (with Shift on a wheel) or Super+left/right selects another t
 leads than fit, their row scrolls along. Super+up/down goes between lead and member, and Super+Shift+left/right
 moves a team. The team comes from the window title: `codex-3 | Room memory`,
 `builders-native | Room memory | lead`. Windows without a team come last; without any team it is an even grid.
+For windows whose title names no team, `~/.local/state/hypr/teams` can: the same form, one window a line. It is
+read when the view is chosen, and at a reload.
 
 **Displays** (`displays.lua`, `scripts/screens both|mirror|external|laptop|next`): only on machines with a
 built-in display. The choice is kept in `~/.local/state/hypr/displays`. Unplugging the external display
