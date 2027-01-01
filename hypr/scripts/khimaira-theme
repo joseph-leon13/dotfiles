@@ -43,28 +43,28 @@ GRADIENTS = {
     "ember": {"fill": ["#ffb56b", "#ff9f4f", "#f58a45"], "row": ["#4dff8028", "#21ff8c3c", "#0aff8c3c"]},
     "ichor": {"fill": ["#ead796", "#d9b550", "#aeab62"], "row": ["#47c8a03c", "#26aa9650", "#0daa9650"]},
     "vesper": {"fill": ["#f2dcae", "#c3c6cf", "#8fa9d6"], "row": ["#616286c4", "#33883840", "#0f883840"]},
-    "sanguine": {"fill": ["#f2817a", "#e4484c", "#d53f48"], "row": ["#73a01424", "#33781820", "#0f781820"]},
+    "sanguine": {"fill": ["#cf8c87", "#c46669", "#b9595f"], "row": ["#5c7a1820", "#2b5c161c", "#0d5c161c"]},
     "space": {"fill": ["#9fc3e4", "#adb8da", "#bcb0d6"], "row": ["#8c2a4564", "#3d42436d", "#0f42436d"]},
     "light": {"fill": ["#0a6872", "#2a5785", "#4f4a90"], "row": ["#8c8cccd5", "#4ca6b4e6", "#0fa6b4e6"]},
 }
 
 # Khimaira, Lavender, Umbra, Ember, Ichor, Vesper, Sanguine, Space grey, Light. The first ten rows are the Argus and Aether tokens.
 COLOURS = """
-000000 1e1e2e 0b0607 0b0704 080a07 090b10 0a0405 282c33 ffffff  bg
-0b0f14 181825 161012 17100b 12150f 13161d 160a0c 2f343e f4f6f7  surface
-11171d 2d2e43 1b1520 26190f 1e2319 1e2330 2a1013 363c46 e9edf0  hover
-1a2027 313244 292325 35251a 2b3024 2a303d 3a181c 404754 dde2e6  line
-4a525b 585b70 595355 5c5048 51564a 4e5564 5f4648 5f6673 aeb5bc  hairline
-9ea6af acb3cd b9abb1 d0bfb1 d0cab8 b9c0ce d0b4b4 b6bcc8 434a54  muted
-c9ced3 bac2de cfc5ca dfd2c7 d9d3c2 ccd1dc dfcaca d3d7de 2a3038  text
-f2f4f5 cdd6f4 efe8eb f8f0e9 f2edde f1ece2 f7e9e7 e6e9ed 0b0f14  ink
-22e3ee b4befe a99bff ff9f4a ddb64e f0d5a0 e8393f 74ade8 087c85  signal
-0e7c84 45475a 4a3547 6b3d18 57481f 2f4166 6b141d 3d5a78 bfe3e6  selected
-252d36 45475a 3a2c38 3d2a1c 32371f 303747 3b1a1e 4a5160 d0d7dc  pressed
-5f6873 6c7086 756b6f 938375 858874 7f889b 93777a 777f91 818d99  bright black
-6b737c 7f849c 8f8288 ab998b 9d9e8a 969eaf ab9092 878e9c 6e7780  placeholder
-f0716f f38ba8 e08a92 f08d86 e88b74 e58a86 ff7d66 d07277 b3372f  red
-ff8f8a f5a9be eda6ab f5a199 f0a591 f0a8a2 ffa38f e08b90 c9453c  bright red
+000000 1e1e2e 0b0607 0b0704 080a07 090b10 080304 282c33 ffffff  bg
+0b0f14 181825 161012 17100b 12150f 13161d 120809 2f343e f4f6f7  surface
+11171d 2d2e43 1b1520 26190f 1e2319 1e2330 1f0c0f 363c46 e9edf0  hover
+1a2027 313244 292325 35251a 2b3024 2a303d 2c1417 404754 dde2e6  line
+4a525b 585b70 595355 5c5048 51564a 4e5564 553f41 5f6673 aeb5bc  hairline
+9ea6af acb3cd b9abb1 d0bfb1 d0cab8 b9c0ce c2a8a8 b6bcc8 434a54  muted
+c9ced3 bac2de cfc5ca dfd2c7 d9d3c2 ccd1dc d6c3c3 d3d7de 2a3038  text
+f2f4f5 cdd6f4 efe8eb f8f0e9 f2edde f1ece2 eee0de e6e9ed 0b0f14  ink
+22e3ee b4befe a99bff ff9f4a ddb64e f0d5a0 d4575a 74ade8 087c85  signal
+0e7c84 45475a 4a3547 6b3d18 57481f 2f4166 4f131a 3d5a78 bfe3e6  selected
+252d36 45475a 3a2c38 3d2a1c 32371f 303747 2f1619 4a5160 d0d7dc  pressed
+5f6873 6c7086 756b6f 938375 858874 7f889b 866d70 777f91 818d99  bright black
+6b737c 7f849c 8f8288 ab998b 9d9e8a 969eaf a08789 878e9c 6e7780  placeholder
+f0716f f38ba8 e08a92 f08d86 e88b74 e58a86 f28a6c d07277 b3372f  red
+ff8f8a f5a9be eda6ab f5a199 f0a591 f0a8a2 f5ab95 e08b90 c9453c  bright red
 7fd8a4 a6e3a1 a9c8a0 b5c98a a9c07e a3c29c a9c29a a1c181 1f7a4d  green
 a3e8bf bfebbb c0dab8 cbdca6 c2d49c bdd6b4 c3d7b6 b8d39c 26905b  bright green
 e5c07b f9e2af dcc08c f0c674 e8cd74 e6cd98 f0c070 dec184 8a6100  yellow
